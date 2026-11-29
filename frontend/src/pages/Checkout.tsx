@@ -9,12 +9,7 @@ declare global {
   }
 }
 
-// =============================================================================
-// WHOP CONFIGURATION (FRONTEND)
-// Paste your Whop Plan ID below (e.g. "plan_xxxxxxxxxxxxx")
-// The plan sets the price. The page does not set the amount.
-// =============================================================================
-export const WHOP_PLAN_ID = import.meta.env.VITE_WHOP_PLAN_ID || "plan_ln3B3QRZLyfJf";
+// The server selects the Whop plan and enforces the product price.
 export const WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW";
 
 interface CheckoutProps {
@@ -23,11 +18,12 @@ interface CheckoutProps {
 }
 
 export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) => {
-  const { items, currency, subtotal, discount, finalTotal, formatPrice } = useCart();
+  const { items, subtotal, discount, finalTotal, formatPrice } = useCart();
   const [email, setEmail] = useState('gamer@sensistore.com');
   const [name, setName] = useState('Raistar Player');
   const [phoneModel, setPhoneModel] = useState('Galaxy S24 Ultra / iPhone 15 Pro');
   const [orderId, setOrderId] = useState<string>('');
+  const [planId, setPlanId] = useState<string>('');
   const [isLoadingSdk, setIsLoadingSdk] = useState(true);
   const [mountError, setMountError] = useState<string | null>(null);
   const checkoutContainerRef = useRef<HTMLDivElement>(null);
@@ -49,21 +45,22 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
             email,
             name,
             device: phoneModel,
-            currency,
-            items: items.map(it => ({ id: it.product.id, price: it.product.price_inr }))
           })
         });
 
-        let generatedOrderId = `ord_${Math.random().toString(36).substring(2, 10)}`;
-        if (res.ok) {
-          const data = await res.json();
-          if (data.order_id) {
-            generatedOrderId = data.order_id;
-          }
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not create your order.');
         }
+        if (!data.order_id || !data.plan_id) {
+          throw new Error('Checkout is not fully configured for this product.');
+        }
+        const generatedOrderId = data.order_id;
+        const configuredPlanId = data.plan_id;
 
         if (!isMounted) return;
         setOrderId(generatedOrderId);
+        setPlanId(configuredPlanId);
 
         // 2. Ensure Whop Elements SDK script is loaded
         if (!window.WhopElements) {
@@ -97,11 +94,11 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
         checkoutContainerRef.current.innerHTML = '';
 
         // 3. Mount Whop Checkout Element
-        // Pass plan="plan_REPLACE_ME". The plan sets the price. Do not let the page set the amount.
+        // The server selects the plan; its configured price is authoritative.
         const returnUrl = `${window.location.origin}/checkout/return?order_id=${encodeURIComponent(generatedOrderId)}`;
         const whop = window.WhopElements();
         const checkoutHandle = whop.checkout.create({
-          plan: WHOP_PLAN_ID,
+          plan: configuredPlanId,
           metadata: {
             order_id: generatedOrderId,
             account_id: WHOP_BIZ_ACCOUNT_ID
@@ -280,12 +277,6 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
                 </div>
               )}
             </div>
-
-            {WHOP_PLAN_ID === "plan_REPLACE_ME" && (
-              <div className="p-3 bg-red-950/40 border border-red-500/30 rounded text-xs font-mono text-red-300">
-                ⚙️ <strong>Configuration Notice:</strong> Replace <code>plan_REPLACE_ME</code> with your live Whop Plan ID in <code>frontend/src/pages/Checkout.tsx</code>.
-              </div>
-            )}
 
             <div className="flex justify-between items-center pt-2">
               <button

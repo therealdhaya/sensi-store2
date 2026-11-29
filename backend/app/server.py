@@ -14,9 +14,23 @@ import base64
 import hmac
 import hashlib
 import time
+import mimetypes
+import urllib.request
+import urllib.error
 
-STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "sensi_store.db")
+FRONTEND_DIST_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
+)
+LEGACY_STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+STATIC_DIR = FRONTEND_DIST_DIR if os.path.isfile(
+    os.path.join(FRONTEND_DIST_DIR, "index.html")
+) else LEGACY_STATIC_DIR
+DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "sensi_store.db"))
+GOOGLE_CLIENT_ID = os.environ.get(
+    "GOOGLE_CLIENT_ID",
+    "519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com",
+).strip()
+WHOP_PLAN_ID = os.environ.get("WHOP_PLAN_BUNDLE", "plan_ln3B3QRZLyfJf").strip()
 
 # ==============================================================================
 # WHOP CONFIGURATION (SERVER-SIDE ONLY - NEVER EXPOSE TO BROWSER)
@@ -24,7 +38,117 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "..", "sensi_store.db")
 # Do NOT strip the 'ws_' prefix!
 # ==============================================================================
 WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW"
-WHOP_WEBHOOK_SECRET = os.environ.get("WHOP_WEBHOOK_SECRET", "ws_REPLACE_ME")
+WHOP_BIZ_ACCOUNT_ID = os.environ.get("WHOP_BIZ_ACCOUNT_ID", WHOP_BIZ_ACCOUNT_ID)
+WHOP_WEBHOOK_SECRET = os.environ.get("WHOP_WEBHOOK_SECRET", "")
+
+
+def normalize_catalog():
+    if not os.path.isfile(DB_PATH):
+        return
+
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if not {"products", "devices", "product_devices"}.issubset(tables):
+            return
+
+        for table in ("product_devices", "entitlements"):
+            if table not in tables:
+                continue
+            columns = {
+                row[1] for row in conn.execute(f"PRAGMA table_info({table})")
+            }
+            if "updated_at" not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN updated_at TIMESTAMP")
+
+        keep = conn.execute(
+            "SELECT id FROM products "
+            "WHERE slug = 'complete-free-fire-sensi-bundle' LIMIT 1"
+        ).fetchone()
+        if not keep:
+            keep = conn.execute(
+                "SELECT id FROM products ORDER BY created_at LIMIT 1"
+            ).fetchone()
+        if not keep:
+            return
+
+        product_id = keep[0]
+        entitlement_columns = (
+            {row[1] for row in conn.execute("PRAGMA table_info(entitlements)")}
+            if "entitlements" in tables
+            else set()
+        )
+        order_item_columns = (
+            {row[1] for row in conn.execute("PRAGMA table_info(order_items)")}
+            if "order_items" in tables
+            else set()
+        )
+        conn.execute(
+            "UPDATE products SET title = ?, slug = ?, description = ?, "
+            "price_inr = 100000, price_usd = 10000, original_price_inr = NULL "
+            "WHERE id = ?",
+            (
+                "Complete Free Fire Sensi Bundle",
+                "complete-free-fire-sensi-bundle",
+                "One complete sensitivity bundle for supported iPhone and Android devices.",
+                product_id,
+            ),
+        )
+        if "product_id" in entitlement_columns:
+            conn.execute(
+                "UPDATE entitlements SET product_id = ? WHERE product_id != ?",
+                (product_id, product_id),
+            )
+        if "product_id" in order_item_columns:
+            conn.execute(
+                "UPDATE order_items SET product_id = ? WHERE product_id != ?",
+                (product_id, product_id),
+            )
+        conn.execute("DELETE FROM product_devices WHERE product_id != ?", (product_id,))
+        conn.execute("DELETE FROM products WHERE id != ?", (product_id,))
+
+        product_device_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(product_devices)")
+        }
+        for (device_id,) in conn.execute("SELECT id FROM devices").fetchall():
+            exists = conn.execute(
+                "SELECT 1 FROM product_devices "
+                "WHERE product_id = ? AND device_id = ?",
+                (product_id, device_id),
+            ).fetchone()
+            if exists:
+                continue
+            values = {
+                "id": str(uuid.uuid4()),
+                "product_id": product_id,
+                "device_id": device_id,
+                "compatibility": "verified",
+                "created_at": "CURRENT_TIMESTAMP",
+                "updated_at": "CURRENT_TIMESTAMP",
+            }
+            columns = [column for column in values if column in product_device_columns]
+            sql_values = [
+                values[column] if column in ("created_at", "updated_at") else "?"
+                for column in columns
+            ]
+            parameters = [
+                values[column]
+                for column in columns
+                if column not in ("created_at", "updated_at")
+            ]
+            conn.execute(
+                f"INSERT INTO product_devices ({', '.join(columns)}) "
+                f"VALUES ({', '.join(sql_values)})",
+                parameters,
+            )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def verify_whop_webhook(raw_body: bytes, headers: dict, secret: str) -> bool:
@@ -256,9 +380,22 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
 
-        # Serve Frontend Web App (HTML) for all other paths (including /checkout/return)
+        requested_file = os.path.abspath(
+            os.path.join(STATIC_DIR, path.lstrip("/"))
+        )
+        if (
+            os.path.commonpath((STATIC_DIR, requested_file)) == STATIC_DIR
+            and os.path.isfile(requested_file)
+        ):
+            content_type = mimetypes.guess_type(requested_file)[0] or "application/octet-stream"
+            self._set_headers(200, content_type)
+            with open(requested_file, "rb") as f:
+                self.wfile.write(f.read())
+            return
+
+        # Serve the React app for the homepage and client-side routes.
         html_file = os.path.join(STATIC_DIR, "index.html")
-        if os.path.exists(html_file):
+        if os.path.isfile(html_file):
             self._set_headers(200, "text/html; charset=utf-8")
             with open(html_file, "rb") as f:
                 self.wfile.write(f.read())
@@ -279,39 +416,95 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
         except Exception:
             payload = {}
 
-        # ======================================================================
-        # 1. INITIATE ORDER (Frontend calls this before mounting Whop Checkout)
-        # Creates a pending order and returns the server-generated order_id for metadata
-        # ======================================================================
-        if path == "/api/v1/orders/initiate":
+        if path == "/api/v1/auth/google":
+            id_token = payload.get("id_token")
+            if not id_token or not GOOGLE_CLIENT_ID:
+                self._set_headers(400 if not id_token else 503, "application/json")
+                self.wfile.write(json.dumps({
+                    "error": "Google ID token is required" if not id_token else "Google sign-in is not configured"
+                }).encode())
+                return
+
+            token_url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({
+                "id_token": id_token,
+            })
+            try:
+                request = urllib.request.Request(token_url, headers={"Accept": "application/json"})
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    claims = json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as error:
+                status = 401 if error.code in (400, 401) else 503
+                self._set_headers(status, "application/json")
+                self.wfile.write(json.dumps({"error": "Google sign-in token could not be verified"}).encode())
+                return
+            except (urllib.error.URLError, TimeoutError):
+                self._set_headers(503, "application/json")
+                self.wfile.write(json.dumps({"error": "Google sign-in is temporarily unavailable"}).encode())
+                return
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._set_headers(503, "application/json")
+                self.wfile.write(json.dumps({"error": "Google returned an invalid token response"}).encode())
+                return
+
+            try:
+                token_expiry = int(claims.get("exp", "0"))
+            except (TypeError, ValueError):
+                token_expiry = 0
+            if (
+                claims.get("aud") != GOOGLE_CLIENT_ID
+                or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+                or claims.get("email_verified") not in (True, "true")
+                or not claims.get("sub")
+                or not claims.get("email")
+                or token_expiry <= int(time.time())
+            ):
+                self._set_headers(401, "application/json")
+                self.wfile.write(json.dumps({"error": "Google sign-in token is invalid or expired"}).encode())
+                return
+
+            self._set_headers(200, "application/json")
+            self.wfile.write(json.dumps({
+                "google_sub": claims["sub"],
+                "email": claims["email"],
+                "name": claims.get("name") or claims["email"],
+                "picture": claims.get("picture"),
+            }).encode())
+            return
+
+        # Create a server-priced pending order for the only published bundle.
+        elif path == "/api/v1/orders/initiate":
             conn = self.get_db()
             cursor = conn.cursor()
             try:
+                product = cursor.execute(
+                    "SELECT id FROM products "
+                    "WHERE slug = 'complete-free-fire-sensi-bundle' AND is_published = 1"
+                ).fetchone()
+                if not product:
+                    self._set_headers(503, "application/json")
+                    self.wfile.write(json.dumps({"error": "The $100 product is not configured"}).encode())
+                    return
+
                 email = payload.get("email", "customer@sensistore.com")
                 name = payload.get("name", "Gamer")
                 device = payload.get("device", "Universal Device")
-                currency = payload.get("currency", "USD")
-                items = payload.get("items", [])
 
                 order_id = f"ord_{uuid.uuid4().hex[:12]}"
                 order_number = f"SENSI-{uuid.uuid4().hex[:8].upper()}"
-
-                # Total amount in minor units (default or from plan)
-                total_amount = sum(it.get("price", 0) for it in items)
+                total_amount = 10000
 
                 cursor.execute("""
                     INSERT INTO orders (id, order_number, customer_email, customer_name, selected_device, currency, total_amount, status, payment_provider)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'whop')
-                """, (order_id, order_number, email, name, device, currency, total_amount))
+                    VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pending', 'whop')
+                """, (order_id, order_number, email, name, device, total_amount))
 
-                # Record pending item associations
-                for it in items:
-                    prod_id = it.get("id") or it.get("product_id")
-                    if prod_id:
-                        cursor.execute("""
-                            INSERT INTO entitlements (id, order_id, product_id, customer_email, download_token, downloads_count, max_downloads, is_active)
-                            VALUES (?, ?, ?, ?, ?, 0, 10, 'pending_payment')
-                        """, (str(uuid.uuid4()), order_id, prod_id, email, f"pending_{uuid.uuid4().hex[:8]}"))
+                cursor.execute("""
+                    INSERT INTO entitlements (id, order_id, product_id, customer_email, download_token, downloads_count, max_downloads, is_active)
+                    VALUES (?, ?, ?, ?, ?, 0, 10, 'pending_payment')
+                """, (
+                    str(uuid.uuid4()), order_id, product["id"], email,
+                    f"pending_{uuid.uuid4().hex[:8]}",
+                ))
 
                 conn.commit()
                 self._set_headers(201, "application/json")
@@ -319,7 +512,10 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                     "success": True,
                     "order_id": order_id,
                     "order_number": order_number,
-                    "status": "pending"
+                    "status": "pending",
+                    "product_code": "bundle",
+                    "total_amount": total_amount,
+                    "plan_id": WHOP_PLAN_ID,
                 }).encode())
                 return
             finally:
@@ -357,6 +553,17 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                     
                     # Extract matched order ID passed during checkout
                     order_id = metadata.get("order_id") or metadata.get("orderId")
+                    payment_plan_id = (
+                        payment_obj.get("variant_id")
+                        or payment_obj.get("plan_id")
+                        or data.get("variant_id")
+                    )
+
+                    if payment_plan_id != WHOP_PLAN_ID:
+                        print(f"[Whop Webhook] Payment plan mismatch for order {order_id}; refusing fulfillment.")
+                        self._set_headers(200, "application/json")
+                        self.wfile.write(json.dumps({"status": "payment_plan_mismatch"}).encode())
+                        return
 
                     if not order_id:
                         print(f"[Whop Webhook] Warning: payment.succeeded without order_id metadata (Payment: {payment_id})")
@@ -402,10 +609,21 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                         else:
                             # Generate default entitlement if none pre-allocated
                             new_token = f"tok_whop_{uuid.uuid4().hex}"
+                            product = cursor.execute(
+                                "SELECT id FROM products "
+                                "WHERE slug = 'complete-free-fire-sensi-bundle' LIMIT 1"
+                            ).fetchone()
+                            if not product:
+                                self._set_headers(500, "application/json")
+                                self.wfile.write(json.dumps({"error": "Product not found"}).encode())
+                                return
                             cursor.execute("""
                                 INSERT INTO entitlements (id, order_id, product_id, customer_email, download_token, downloads_count, max_downloads, is_active)
-                                VALUES (?, ?, 'prod_1', ?, ?, 0, 10, 'active')
-                            """, (str(uuid.uuid4()), order["id"], order["customer_email"], new_token))
+                                VALUES (?, ?, ?, ?, ?, 0, 10, 'active')
+                            """, (
+                                str(uuid.uuid4()), order["id"], product["id"],
+                                order["customer_email"], new_token,
+                            ))
 
                         conn.commit()
                         print(f"[Whop Webhook] SUCCESS: Order {order_id} ({order['order_number']}) marked PAID and entitlements generated. Payment Ref: {payment_id}")
@@ -423,6 +641,8 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
 
 
 def run_server(port=8000):
+    normalize_catalog()
+    port = int(os.environ.get("PORT", port))
     server = ThreadingHTTPServer(("0.0.0.0", port), SensiStoreHandler)
     server.daemon_threads = True
     print(f"Sensi Store Whop Payments Server running on http://localhost:{port}")

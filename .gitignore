@@ -3,3 +3,5 @@ frontend/dist/
 __pycache__/
 *.py[cod]
 .venv/
+**/.env
+client_secret*.json

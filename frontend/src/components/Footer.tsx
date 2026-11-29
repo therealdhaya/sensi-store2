@@ -30,11 +30,8 @@ export const Footer: React.FC = () => {
             Sensitivity Marketplace
           </h4>
           <ul className="space-y-2 text-sm">
-            <li><a href="#featured" className="hover:text-red-400 transition-colors">iPhone Pro Configurations</a></li>
-            <li><a href="#featured" className="hover:text-red-400 transition-colors">Samsung Galaxy Ultra Pack</a></li>
-            <li><a href="#featured" className="hover:text-red-400 transition-colors">OnePlus 120Hz HyperBoost</a></li>
-            <li><a href="#featured" className="hover:text-red-400 transition-colors">POCO & Xiaomi Speed Sensi</a></li>
-            <li><a href="#featured" className="hover:text-red-400 transition-colors">ASUS ROG & iQOO Tournament</a></li>
+            <li><a href="#featured" className="hover:text-red-400 transition-colors">Complete Free Fire Sensi Bundle</a></li>
+            <li><a href="#featured" className="hover:text-red-400 transition-colors">Supported Devices</a></li>
           </ul>
         </div>
 

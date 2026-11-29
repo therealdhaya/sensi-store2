@@ -34,8 +34,8 @@ export const Admin: React.FC<AdminProps> = ({ products }) => {
             <span>TOTAL REVENUE</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="font-mono font-black text-2xl text-white">₹84,250</div>
-          <span className="text-[11px] font-mono text-emerald-400">↑ 18.4% this week</span>
+          <div className="font-mono font-black text-2xl text-white">N/A</div>
+          <span className="text-[11px] font-mono text-slate-400">Unavailable</span>
         </div>
 
         <div className="bg-[#10121a] p-5 rounded-xl border border-[#232738] space-y-2">
@@ -62,7 +62,7 @@ export const Admin: React.FC<AdminProps> = ({ products }) => {
             <PackageCheck className="w-4 h-4 text-amber-400" />
           </div>
           <div className="font-mono font-black text-2xl text-white">{products.length} Packages</div>
-          <span className="text-[11px] font-mono text-amber-400">Basic, Pro & Premium</span>
+          <span className="text-[11px] font-mono text-amber-400">Single $100 bundle</span>
         </div>
       </div>
 
@@ -83,7 +83,6 @@ export const Admin: React.FC<AdminProps> = ({ products }) => {
               <tr>
                 <th className="p-3.5">Product Title</th>
                 <th className="p-3.5">Tier</th>
-                <th className="p-3.5">Price (INR)</th>
                 <th className="p-3.5">Price (USD)</th>
                 <th className="p-3.5">General</th>
                 <th className="p-3.5">Red Dot</th>
@@ -96,7 +95,6 @@ export const Admin: React.FC<AdminProps> = ({ products }) => {
                 <tr key={p.id} className="hover:bg-slate-800/30">
                   <td className="p-3.5 font-bold text-white">{p.title}</td>
                   <td className="p-3.5 uppercase text-red-400">{p.tier}</td>
-                  <td className="p-3.5">₹{(p.price_inr / 100).toFixed(0)}</td>
                   <td className="p-3.5">${(p.price_usd / 100).toFixed(2)}</td>
                   <td className="p-3.5">{p.sensitivity_config.general}</td>
                   <td className="p-3.5">{p.sensitivity_config.red_dot}</td>

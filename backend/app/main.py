@@ -13,6 +13,7 @@ import time
 import json
 import urllib.request
 import urllib.parse
+import urllib.error
 from sqlalchemy.orm import Session
 from backend.app.api.v1.devices import router as devices_router
 from backend.app.api.v1.products import router as products_router
@@ -44,6 +45,10 @@ def ensure_database_schema():
             row[1]
             for row in connection.execute("PRAGMA table_info(entitlements)")
         }
+        order_item_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(order_items)")
+        }
         if "updated_at" not in entitlement_columns:
             connection.execute(
                 "ALTER TABLE entitlements "
@@ -56,7 +61,7 @@ def ensure_database_schema():
             "title = 'Complete Free Fire Sensi Bundle', "
             "slug = 'complete-free-fire-sensi-bundle', "
             "description = 'One complete sensitivity bundle for supported iPhone and Android devices.', "
-            "price_usd = 10000 "
+            "price_inr = 100000, price_usd = 10000, original_price_inr = NULL "
             "WHERE slug = 'complete-free-fire-sensi-bundle'"
         )
         keep = connection.execute(
@@ -73,11 +78,21 @@ def ensure_database_schema():
                     "title = 'Complete Free Fire Sensi Bundle', "
                     "slug = 'complete-free-fire-sensi-bundle', "
                     "description = 'One complete sensitivity bundle for supported iPhone and Android devices.', "
-                    "price_usd = 10000 "
+                    "price_inr = 100000, price_usd = 10000, original_price_inr = NULL "
                     "WHERE id = ?", (keep[0],)
                 )
         if keep:
             keep_id = keep[0]
+            if "product_id" in entitlement_columns:
+                connection.execute(
+                    "UPDATE entitlements SET product_id = ? "
+                    "WHERE product_id != ?", (keep_id, keep_id)
+                )
+            if "product_id" in order_item_columns:
+                connection.execute(
+                    "UPDATE order_items SET product_id = ? "
+                    "WHERE product_id != ?", (keep_id, keep_id)
+                )
             connection.execute(
                 "DELETE FROM product_devices "
                 "WHERE product_id != ?", (keep_id,)
@@ -86,6 +101,20 @@ def ensure_database_schema():
                 "DELETE FROM products "
                 "WHERE id != ?", (keep_id,)
             )
+            device_ids = connection.execute("SELECT id FROM devices").fetchall()
+            for (device_id,) in device_ids:
+                exists = connection.execute(
+                    "SELECT 1 FROM product_devices "
+                    "WHERE product_id = ? AND device_id = ?",
+                    (keep_id, device_id),
+                ).fetchone()
+                if not exists:
+                    connection.execute(
+                        "INSERT INTO product_devices "
+                        "(id, product_id, device_id, compatibility, created_at, updated_at) "
+                        "VALUES (?, ?, ?, 'verified', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                        (str(uuid.uuid4()), keep_id, device_id),
+                    )
         connection.commit()
     finally:
         connection.close()
@@ -136,8 +165,19 @@ async def google_auth(request: Request):
         url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"id_token": id_token})
         with urllib.request.urlopen(url, timeout=5) as response:
             claims = json.loads(response.read().decode("utf-8"))
-    except Exception as exc:
-        raise HTTPException(status_code=401, detail="Google sign-in token is invalid") from exc
+    except urllib.error.HTTPError as exc:
+        status_code = 401 if exc.code in (400, 401) else 503
+        detail = "Google sign-in token is invalid" if status_code == 401 else "Google sign-in is temporarily unavailable"
+        raise HTTPException(status_code=status_code, detail=detail) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail="Google sign-in is temporarily unavailable") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Google returned an invalid token response") from exc
+
+    try:
+        token_expiry = int(claims.get("exp", "0"))
+    except (TypeError, ValueError):
+        token_expiry = 0
 
     if (
         claims.get("aud") != GOOGLE_CLIENT_ID
@@ -145,6 +185,7 @@ async def google_auth(request: Request):
         or claims.get("email_verified") not in (True, "true")
         or not claims.get("sub")
         or not claims.get("email")
+        or token_expiry <= int(time.time())
     ):
         raise HTTPException(status_code=401, detail="Google sign-in token is invalid")
 
@@ -257,7 +298,7 @@ async def whop_webhook(request: Request, db: Session = Depends(get_db)):
         or payment.get("plan_id")
         or data.get("variant_id")
     )
-    if payment_variant and payment_variant != WHOP_PLAN_ID:
+    if payment_variant != WHOP_PLAN_ID:
         return {"status": "payment_plan_mismatch"}
 
     order = db.query(Order).filter(

@@ -4,7 +4,6 @@ import { Product, CartItem, Currency } from '../types';
 interface CartContextType {
   items: CartItem[];
   currency: Currency;
-  setCurrency: (c: Currency) => void;
   addToCart: (product: Product) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -23,15 +22,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('sensi_cart');
-      return saved ? JSON.parse(saved) : [];
+      const items = saved ? JSON.parse(saved) : [];
+      return Array.isArray(items)
+        ? items.filter(item => item?.product?.slug === 'complete-free-fire-sensi-bundle')
+        : [];
     } catch {
       return [];
     }
   });
 
-  const [currency, setCurrency] = useState<Currency>(() => {
-    return (localStorage.getItem('sensi_currency') as Currency) || 'USD';
-  });
+  const currency: Currency = 'USD';
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [couponCode, setCouponCode] = useState<string>('');
@@ -39,10 +39,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     localStorage.setItem('sensi_cart', JSON.stringify(items));
   }, [items]);
-
-  useEffect(() => {
-    localStorage.setItem('sensi_currency', currency);
-  }, [currency]);
 
   const addToCart = (product: Product) => {
     setItems(prev => {
@@ -66,29 +62,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const totalCount = items.length;
 
   const subtotal = items.reduce((acc, item) => {
-    const price = currency === 'INR' ? item.product.price_inr : item.product.price_usd;
-    return acc + price;
+    return acc + item.product.price_usd;
   }, 0);
 
   // 10% coupon discount if coupon is applied
   const discount = couponCode === 'SENSI10' ? Math.round(subtotal * 0.1) : 0;
   const finalTotal = Math.max(0, subtotal - discount);
 
-  const formatPrice = (inrMinor: number, usdMinor: number) => {
-    if (currency === 'INR') {
-      const rupees = (inrMinor / 100).toFixed(0);
-      return `₹${rupees}`;
-    } else {
-      const dollars = (usdMinor / 100).toFixed(2);
-      return `$${dollars}`;
-    }
+  const formatPrice = (_inrMinor: number, usdMinor: number) => {
+    return `$${(usdMinor / 100).toFixed(2)}`;
   };
 
   return (
     <CartContext.Provider value={{
       items,
       currency,
-      setCurrency,
       addToCart,
       removeFromCart,
       clearCart,

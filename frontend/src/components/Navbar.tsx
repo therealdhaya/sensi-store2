@@ -8,7 +8,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) => {
-  const { totalCount, isCartOpen, setIsCartOpen, currency, setCurrency } = useCart();
+  const { totalCount, isCartOpen, setIsCartOpen } = useCart();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   return (
@@ -48,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
               currentView === 'products' ? 'text-red-500 bg-red-500/10' : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
             }`}
           >
-            All Sensi
+            Sensi Bundle
           </button>
           <button
             onClick={() => setCurrentView('device-finder')}
@@ -80,26 +80,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
 
         {/* Right Actions: Currency Toggle + Cart */}
         <div className="flex items-center gap-3">
-          {/* Currency Switcher */}
-          <div className="flex items-center bg-[#10121a] border border-[#232738] rounded-lg p-0.5 text-xs font-mono font-bold">
-            <button
-              onClick={() => setCurrency('INR')}
-              className={`px-2 py-1 rounded transition-colors ${
-                currency === 'INR' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              ₹ INR
-            </button>
-            <button
-              onClick={() => setCurrency('USD')}
-              className={`px-2 py-1 rounded transition-colors ${
-                currency === 'USD' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              $ USD
-            </button>
-          </div>
-
           {/* Cart Trigger */}
           <button
             onClick={() => setIsCartOpen(!isCartOpen)}
@@ -137,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
             onClick={() => { setCurrentView('products'); setMobileMenuOpen(false); }}
             className="block w-full text-left px-3 py-2 rounded-md font-semibold text-slate-200 hover:bg-slate-800"
           >
-            All Sensi Packages
+            Sensi Bundle
           </button>
           <button
             onClick={() => { setCurrentView('device-finder'); setMobileMenuOpen(false); }}

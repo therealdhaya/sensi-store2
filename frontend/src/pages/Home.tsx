@@ -62,7 +62,7 @@ export const Home: React.FC<HomeProps> = ({
               className="btn-esports-primary w-full sm:w-auto text-base px-8 py-3.5 font-rajdhani uppercase tracking-wider"
             >
               <Zap className="w-5 h-5" />
-              <span>Explore All Sensi</span>
+              <span>View Sensi Bundle</span>
             </button>
             <button
               onClick={onNavigateDeviceFinder}
@@ -105,17 +105,17 @@ export const Home: React.FC<HomeProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
           <div>
             <div className="text-xs font-mono font-bold text-red-500 uppercase tracking-widest mb-1">
-              Top Ranked Packages
+              One Complete Bundle
             </div>
             <h2 className="text-3xl font-black font-rajdhani text-white uppercase tracking-wide">
-              FEATURED SENSITIVITY PRESETS
+              COMPLETE SENSI BUNDLE
             </h2>
           </div>
           <button
             onClick={onExploreAll}
             className="text-sm font-semibold font-rajdhani text-red-400 hover:text-red-300 flex items-center gap-1.5 transition-colors"
           >
-            <span>View All Packages</span>
+            <span>View Bundle</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -162,7 +162,7 @@ export const Home: React.FC<HomeProps> = ({
               </div>
               <h3 className="font-rajdhani font-bold text-xl text-white">Secure Checkout</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Pay safely in INR (UPI, Cards) or USD (Cards, Stripe). Payment verification runs on backend webhooks.
+                Pay $100 USD securely through Whop. Payment is confirmed by a server-side webhook.
               </p>
             </div>
 

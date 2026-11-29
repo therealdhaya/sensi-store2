@@ -139,85 +139,26 @@ def init_and_seed_db():
         (str(uuid.uuid4()), "iQOO", "iQOO Neo 9 Pro", "android", 144, "Gaming Competitive")
     ]
 
-    products = products[:1]
     cursor.executemany("""
     INSERT INTO devices (id, brand, model, os, screen_hz, generation)
     VALUES (?, ?, ?, ?, ?, ?);
     """, devices)
 
     # Products
-    products = [
-        (
-            str(uuid.uuid4()),
-            "Complete Free Fire Sensi Bundle",
-            "complete-free-fire-sensi-bundle",
-            "One complete sensitivity bundle for supported iPhone and Android devices.",
-            "premium",
-            14900, 10000, 29900,
-            json.dumps({
-                "general": 98, "red_dot": 96, "scope_2x": 92, "scope_4x": 88,
-                "sniper_scope": 55, "free_look": 80, "dpi": 0, "fire_button_size": 42,
-                "recommended_graphics": "Ultra", "high_fps": "High"
-            }),
-            "v1.0-OB46", 1, "5.0", 89
-        ),
-        (
-            str(uuid.uuid4()),
-            "Samsung Galaxy S Series - Pro Headshot Sensi",
-            "samsung-s23-s24-pro-sensi",
-            "Engineered for Dynamic AMOLED 2X 120Hz displays. Calibrated with custom DPI and touch sensitivity multipliers.",
-            "pro",
-            9900, 10000, 19900,
-            json.dumps({
-                "general": 96, "red_dot": 94, "scope_2x": 89, "scope_4x": 85,
-                "sniper_scope": 52, "free_look": 75, "dpi": 440, "fire_button_size": 48,
-                "recommended_graphics": "Standard", "high_fps": "High"
-            }),
-            "v1.0-OB46", 1, "4.9", 64
-        ),
-        (
-            str(uuid.uuid4()),
-            "OnePlus High Refresh Sensi Pack",
-            "oneplus-11-12-high-refresh-sensi",
-            "Optimized for OxygenOS HyperBoost touch sampling engine. Fast scope acquisition and reliable recoil recovery.",
-            "pro",
-            9900, 10000, 18900,
-            json.dumps({
-                "general": 95, "red_dot": 92, "scope_2x": 88, "scope_4x": 84,
-                "sniper_scope": 50, "free_look": 78, "dpi": 420, "fire_button_size": 45,
-                "recommended_graphics": "Smooth", "high_fps": "High"
-            }),
-            "v1.0-OB46", 1, "4.8", 42
-        ),
-        (
-            str(uuid.uuid4()),
-            "POCO & Xiaomi Speed Sensi Guide",
-            "poco-xiaomi-speed-sensi",
-            "High-performance configuration for POCO and Redmi Note series. Combines custom DPI with tuned drag sensitivity.",
-            "basic",
-            4900, 10000, 9900,
-            json.dumps({
-                "general": 94, "red_dot": 90, "scope_2x": 85, "scope_4x": 80,
-                "sniper_scope": 48, "free_look": 70, "dpi": 392, "fire_button_size": 52,
-                "recommended_graphics": "Smooth", "high_fps": "High"
-            }),
-            "v1.0-OB46", 1, "4.7", 56
-        ),
-        (
-            str(uuid.uuid4()),
-            "ASUS ROG & iQOO Ultra Tournament Pack",
-            "rog-iqoo-ultra-tournament-pack",
-            "Extreme competitive preset designed for 144Hz & 165Hz screen refresh rates. Max responsive flick calibration.",
-            "premium",
-            19900, 10000, 39900,
-            json.dumps({
-                "general": 100, "red_dot": 98, "scope_2x": 95, "scope_4x": 92,
-                "sniper_scope": 60, "free_look": 88, "dpi": 480, "fire_button_size": 40,
-                "recommended_graphics": "Standard", "high_fps": "High"
-            }),
-            "v1.0-OB46", 1, "5.0", 112
-        )
-    ]
+    products = [(
+        str(uuid.uuid4()),
+        "Complete Free Fire Sensi Bundle",
+        "complete-free-fire-sensi-bundle",
+        "One complete sensitivity bundle for supported iPhone and Android devices.",
+        "premium",
+        100000, 10000, None,
+        json.dumps({
+            "general": 185, "red_dot": 185, "scope_2x": 185, "scope_4x": 170,
+            "sniper_scope": 150, "free_look": 150, "dpi": 440, "fire_button_size": 48,
+            "recommended_graphics": "Smooth", "high_fps": "High"
+        }),
+        "v1.0-OB46", 1, "5.0", 112
+    )]
 
     cursor.executemany("""
     INSERT INTO products (id, title, slug, description, tier, price_inr, price_usd, original_price_inr, sensitivity_config, version, is_published, rating, review_count)
@@ -227,21 +168,7 @@ def init_and_seed_db():
     # Link product-devices
     for prod in products:
         prod_id = prod[0]
-        prod_slug = prod[2]
-        
-        if "iphone" in prod_slug:
-            cursor.execute("SELECT id FROM devices WHERE os = 'ios'")
-        elif "samsung" in prod_slug:
-            cursor.execute("SELECT id FROM devices WHERE brand = 'Samsung'")
-        elif "oneplus" in prod_slug:
-            cursor.execute("SELECT id FROM devices WHERE brand = 'OnePlus'")
-        elif "poco" in prod_slug:
-            cursor.execute("SELECT id FROM devices WHERE brand IN ('POCO', 'Xiaomi')")
-        elif "rog" in prod_slug:
-            cursor.execute("SELECT id FROM devices WHERE brand IN ('ASUS', 'iQOO')")
-        else:
-            cursor.execute("SELECT id FROM devices LIMIT 5")
-            
+        cursor.execute("SELECT id FROM devices")
         matching_dev_ids = cursor.fetchall()
         links = [(str(uuid.uuid4()), prod_id, dev_id[0], 'verified') for dev_id in matching_dev_ids]
         cursor.executemany("""
