@@ -64,9 +64,9 @@ def seed_database():
     # 2. Sensitivity Products
     products_data = [
         {
-            "title": "iPhone 15/16 Pro Series - Esports Pro Sensi",
-            "slug": "iphone-15-16-pro-esports",
-            "description": "Tuned specifically for iOS 120Hz ProMotion touch sampling. Flawless drag-shot tracking without scope drift.",
+            "title": "Complete Free Fire Sensi Bundle",
+            "slug": "complete-free-fire-sensi-bundle",
+            "description": "One complete sensitivity bundle for supported iPhone and Android devices.",
             "tier": ProductTier.PREMIUM.value,
             "price_inr": 14900,  # ₹149.00
             "price_usd": 10000,  # $100.00
@@ -85,7 +85,15 @@ def seed_database():
             },
             "rating": "5.0",
             "review_count": 89,
-            "compatible_models": ["Apple iPhone 16 Pro Max", "Apple iPhone 16 Pro", "Apple iPhone 15 Pro Max", "Apple iPhone 15 Pro"]
+            "compatible_models": [
+                "Apple iPhone 16 Pro Max", "Apple iPhone 16 Pro", "Apple iPhone 15 Pro Max", "Apple iPhone 15 Pro",
+                "Apple iPhone 15", "Apple iPhone 14 Pro Max", "Apple iPhone 14", "Apple iPhone 13",
+                "Samsung Galaxy S24 Ultra", "Samsung Galaxy S24+", "Samsung Galaxy S23 Ultra", "Samsung Galaxy S23 FE",
+                "Samsung Galaxy A55 5G", "Samsung Galaxy A35 5G",
+                "OnePlus OnePlus 12", "OnePlus OnePlus 12R", "OnePlus OnePlus 11 5G", "OnePlus Nord CE 4 5G",
+                "POCO POCO X6 Pro 5G", "POCO POCO F6 5G", "POCO POCO X5 Pro", "Xiaomi Redmi Note 13 Pro+ 5G",
+                "ASUS ROG Phone 8 Pro", "ASUS ROG Phone 7 Ultimate", "iQOO iQOO 12 5G", "iQOO iQOO Neo 9 Pro"
+            ]
         },
         {
             "title": "Samsung Galaxy S Series - Pro Headshot Sensi",
@@ -185,6 +193,7 @@ def seed_database():
         }
     ]
 
+    products_data = products_data[:1]
     for p in products_data:
         comp_models = p.pop("compatible_models", [])
         prod = Product(**p)

@@ -6,3 +6,16 @@ services:
     buildCommand: pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
+    envVars:
+      - key: GOOGLE_CLIENT_ID
+        value: 519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com
+      - key: WHOP_PLAN_BUNDLE
+        value: plan_ln3B3QRZLyfJf
+      - key: WHOP_BIZ_ACCOUNT_ID
+        value: biz_VGWhzRgrcA4avW
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: 519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com
+      - key: VITE_WHOP_PLAN_ID
+        value: plan_ln3B3QRZLyfJf
+      - key: WHOP_WEBHOOK_SECRET
+        sync: false

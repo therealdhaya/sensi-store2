@@ -85,6 +85,7 @@ def init_and_seed_db():
         max_downloads INTEGER DEFAULT 10,
         is_active TEXT DEFAULT 'active',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (order_id) REFERENCES orders(id),
         FOREIGN KEY (product_id) REFERENCES products(id)
     );
@@ -138,6 +139,7 @@ def init_and_seed_db():
         (str(uuid.uuid4()), "iQOO", "iQOO Neo 9 Pro", "android", 144, "Gaming Competitive")
     ]
 
+    products = products[:1]
     cursor.executemany("""
     INSERT INTO devices (id, brand, model, os, screen_hz, generation)
     VALUES (?, ?, ?, ?, ?, ?);
@@ -147,9 +149,9 @@ def init_and_seed_db():
     products = [
         (
             str(uuid.uuid4()),
-            "iPhone 15/16 Pro Series - Esports Pro Sensi",
-            "iphone-15-16-pro-esports",
-            "Tuned specifically for iOS 120Hz ProMotion touch sampling. Flawless drag-shot tracking without scope drift.",
+            "Complete Free Fire Sensi Bundle",
+            "complete-free-fire-sensi-bundle",
+            "One complete sensitivity bundle for supported iPhone and Android devices.",
             "premium",
             14900, 10000, 29900,
             json.dumps({

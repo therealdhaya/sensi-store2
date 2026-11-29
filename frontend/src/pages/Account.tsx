@@ -2,8 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { DownloadCloud, CheckCircle2, FileText, Smartphone, Calendar, Package, Clock } from 'lucide-react';
 import { Order } from '../types';
 
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com';
+
 export const Account: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [profile, setProfile] = useState<{ name: string; email: string } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('sensi_google_profile') || 'null');
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     try {
@@ -11,30 +28,55 @@ export const Account: React.FC = () => {
       if (saved) {
         setOrders(JSON.parse(saved));
       } else {
-        // Mock sample initial order
-        const sampleOrder: Order = {
-          id: 'ord_sample_1',
-          order_number: 'SENSI-PRO8921',
-          customer_email: 'player@sensistore.com',
-          customer_name: 'Tournament Player',
-          selected_device: 'iPhone 15 Pro Max',
-          currency: 'INR',
-          total_amount: 14900,
-          status: 'paid',
-          created_at: new Date().toLocaleDateString(),
-          entitlements: [
-            {
-              id: 'ent_1',
-              download_token: 'tok_ob46_iphone15pro',
-              product_title: 'iPhone 15/16 Pro Series - Esports Pro Sensi'
-            }
-          ]
-        };
-        setOrders([sampleOrder]);
+        setOrders([]);
       }
     } catch {
       setOrders([]);
     }
+  }, []);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return;
+    const scriptId = 'google-identity-services';
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+
+    const init = () => {
+      if (!window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response: { credential: string }) => {
+          const res = await fetch('/api/v1/auth/google', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id_token: response.credential }),
+          });
+          if (!res.ok) return;
+          const customer = await res.json();
+          setProfile(customer);
+          localStorage.setItem('sensi_google_profile', JSON.stringify(customer));
+          localStorage.setItem('sensi_google_id_token', response.credential);
+        },
+      });
+      window.google.accounts.id.renderButton(
+        document.getElementById('google-signin-button'),
+        { theme: 'filled_black', size: 'large', shape: 'pill' },
+      );
+    };
+
+    const interval = window.setInterval(() => {
+      if (window.google?.accounts?.id) {
+        window.clearInterval(interval);
+        init();
+      }
+    }, 100);
+    window.setTimeout(() => window.clearInterval(interval), 5000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const handleDownloadFile = (title: string, token: string) => {
@@ -90,6 +132,21 @@ Customer Support: support@sensistore.com
         <p className="text-sm text-slate-400">
           Access your purchased Free Fire sensitivity configurations, download guides, and view order receipts.
         </p>
+      </div>
+
+      <div className="flex items-center justify-between gap-4 p-4 bg-[#10121a] border border-[#232738] rounded-xl">
+        {profile ? (
+          <div>
+            <p className="text-sm font-bold text-white">{profile.name}</p>
+            <p className="text-xs text-slate-400">{profile.email}</p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-sm font-bold text-white">Sign in to view purchases</p>
+            <p className="text-xs text-slate-400">Google account verification is used for your customer account.</p>
+          </div>
+        )}
+        <div id="google-signin-button" />
       </div>
 
       {orders.length === 0 ? (

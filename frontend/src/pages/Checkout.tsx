@@ -14,7 +14,7 @@ declare global {
 // Paste your Whop Plan ID below (e.g. "plan_xxxxxxxxxxxxx")
 // The plan sets the price. The page does not set the amount.
 // =============================================================================
-export const WHOP_PLAN_ID = "plan_REPLACE_ME";
+export const WHOP_PLAN_ID = import.meta.env.VITE_WHOP_PLAN_ID || "plan_ln3B3QRZLyfJf";
 export const WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW";
 
 interface CheckoutProps {

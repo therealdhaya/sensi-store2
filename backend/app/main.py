@@ -1,11 +1,24 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import sqlite3
+import os
+import uuid
+import hmac
+import hashlib
+import base64
+import time
+import json
+import urllib.request
+import urllib.parse
+from sqlalchemy.orm import Session
 from backend.app.api.v1.devices import router as devices_router
 from backend.app.api.v1.products import router as products_router
+from backend.app.database.connection import get_db
+from backend.app.models.product import Product
+from backend.app.models.order import Order, Entitlement
 
 
 def ensure_database_schema():
@@ -26,11 +39,67 @@ def ensure_database_schema():
                 "ADD COLUMN updated_at TIMESTAMP"
             )
             connection.commit()
+
+        entitlement_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(entitlements)")
+        }
+        if "updated_at" not in entitlement_columns:
+            connection.execute(
+                "ALTER TABLE entitlements "
+                "ADD COLUMN updated_at TIMESTAMP"
+            )
+            connection.commit()
+
+        connection.execute(
+            "UPDATE products SET "
+            "title = 'Complete Free Fire Sensi Bundle', "
+            "slug = 'complete-free-fire-sensi-bundle', "
+            "description = 'One complete sensitivity bundle for supported iPhone and Android devices.', "
+            "price_usd = 10000 "
+            "WHERE slug = 'complete-free-fire-sensi-bundle'"
+        )
+        keep = connection.execute(
+            "SELECT id FROM products "
+            "WHERE slug = 'complete-free-fire-sensi-bundle' LIMIT 1"
+        ).fetchone()
+        if not keep:
+            keep = connection.execute(
+                "SELECT id FROM products ORDER BY created_at LIMIT 1"
+            ).fetchone()
+            if keep:
+                connection.execute(
+                    "UPDATE products SET "
+                    "title = 'Complete Free Fire Sensi Bundle', "
+                    "slug = 'complete-free-fire-sensi-bundle', "
+                    "description = 'One complete sensitivity bundle for supported iPhone and Android devices.', "
+                    "price_usd = 10000 "
+                    "WHERE id = ?", (keep[0],)
+                )
+        if keep:
+            keep_id = keep[0]
+            connection.execute(
+                "DELETE FROM product_devices "
+                "WHERE product_id != ?", (keep_id,)
+            )
+            connection.execute(
+                "DELETE FROM products "
+                "WHERE id != ?", (keep_id,)
+            )
+        connection.commit()
     finally:
         connection.close()
 
 
 ensure_database_schema()
+
+GOOGLE_CLIENT_ID = os.getenv(
+    "GOOGLE_CLIENT_ID",
+    "519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com",
+)
+WHOP_PLAN_ID = os.getenv("WHOP_PLAN_BUNDLE", "plan_ln3B3QRZLyfJf")
+WHOP_BIZ_ACCOUNT_ID = os.getenv("WHOP_BIZ_ACCOUNT_ID", "biz_VGWhzRgrcA4avW")
+WHOP_WEBHOOK_SECRET = os.getenv("WHOP_WEBHOOK_SECRET", "")
 
 app = FastAPI(
     title="Sensi Store API",
@@ -52,6 +121,161 @@ app.include_router(products_router, prefix="/api/v1")
 @app.get("/healthz")
 def healthz():
     return {"status": "ok", "service": "sensi-store-api", "version": "1.0.0"}
+
+
+@app.post("/api/v1/auth/google")
+async def google_auth(request: Request):
+    payload = await request.json()
+    id_token = payload.get("id_token", "")
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+    if not id_token:
+        raise HTTPException(status_code=400, detail="Google ID token is required")
+
+    try:
+        url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"id_token": id_token})
+        with urllib.request.urlopen(url, timeout=5) as response:
+            claims = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Google sign-in token is invalid") from exc
+
+    if (
+        claims.get("aud") != GOOGLE_CLIENT_ID
+        or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+        or claims.get("email_verified") not in (True, "true")
+        or not claims.get("sub")
+        or not claims.get("email")
+    ):
+        raise HTTPException(status_code=401, detail="Google sign-in token is invalid")
+
+    return {
+        "google_sub": claims["sub"],
+        "email": claims["email"],
+        "name": claims.get("name") or claims["email"],
+        "picture": claims.get("picture"),
+    }
+
+
+@app.post("/api/v1/orders/initiate")
+async def initiate_order(request: Request, db: Session = Depends(get_db)):
+    payload = await request.json()
+    product = db.query(Product).filter(
+        Product.slug == "complete-free-fire-sensi-bundle",
+        Product.is_published == True,
+    ).first()
+    if not product:
+        raise HTTPException(status_code=503, detail="The $100 product is not configured")
+
+    order = Order(
+        order_number=f"SENSI-{uuid.uuid4().hex[:10].upper()}",
+        customer_email=payload.get("email", "customer@sensistore.com"),
+        customer_name=payload.get("name", "Gamer"),
+        selected_device=payload.get("device", "Universal"),
+        currency="USD",
+        total_amount=10000,
+        status="pending",
+        payment_provider="whop",
+    )
+    db.add(order)
+    db.flush()
+
+    entitlement = Entitlement(
+        order_id=order.id,
+        product_id=product.id,
+        customer_email=order.customer_email,
+        download_token=f"pending_{uuid.uuid4().hex}",
+        max_downloads=10,
+        is_active="pending",
+    )
+    db.add(entitlement)
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "order_id": order.id,
+        "order_number": order.order_number,
+        "status": "pending",
+        "product_code": "bundle",
+        "total_amount": 10000,
+        "plan_id": WHOP_PLAN_ID,
+    }
+
+
+def verify_whop_webhook(raw_body: bytes, request: Request) -> bool:
+    if not WHOP_WEBHOOK_SECRET:
+        return False
+
+    msg_id = request.headers.get("webhook-id")
+    timestamp = request.headers.get("webhook-timestamp")
+    signature_header = request.headers.get("webhook-signature")
+    if not (msg_id and timestamp and signature_header):
+        return False
+    try:
+        if abs(int(time.time()) - int(timestamp)) > 300:
+            return False
+    except ValueError:
+        return False
+
+    signed_payload = f"{msg_id}.{timestamp}.".encode("utf-8") + raw_body
+    expected = hmac.new(
+        WHOP_WEBHOOK_SECRET.encode("utf-8"),
+        signed_payload,
+        hashlib.sha256,
+    ).digest()
+    for entry in signature_header.split(" "):
+        version, _, signature = entry.partition(",")
+        if version != "v1" or not signature:
+            continue
+        try:
+            if hmac.compare_digest(base64.b64decode(signature), expected):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+@app.post("/api/v1/webhooks/whop")
+async def whop_webhook(request: Request, db: Session = Depends(get_db)):
+    raw_body = await request.body()
+    if not verify_whop_webhook(raw_body, request):
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
+    payload = json.loads(raw_body.decode("utf-8"))
+    event_type = payload.get("type") or payload.get("action")
+    data = payload.get("data", {})
+    payment = data.get("payment", data)
+    if event_type not in ("payment.succeeded", "payment.updated") and payment.get("status") != "succeeded":
+        return {"received": True, "event": event_type}
+
+    metadata = payment.get("metadata", {}) or {}
+    order_id = metadata.get("order_id") or metadata.get("orderId")
+    if not order_id:
+        return {"status": "acknowledged_no_order_id"}
+
+    payment_variant = (
+        payment.get("variant_id")
+        or payment.get("plan_id")
+        or data.get("variant_id")
+    )
+    if payment_variant and payment_variant != WHOP_PLAN_ID:
+        return {"status": "payment_plan_mismatch"}
+
+    order = db.query(Order).filter(
+        (Order.id == order_id) | (Order.order_number == order_id)
+    ).first()
+    if not order:
+        return {"status": "order_not_found"}
+    if order.status == "paid":
+        return {"status": "already_fulfilled"}
+
+    order.status = "paid"
+    order.payment_provider = "whop"
+    order.payment_reference = payment.get("id")
+    for entitlement in order.entitlements:
+        entitlement.download_token = f"tok_whop_{uuid.uuid4().hex}"
+        entitlement.is_active = "active"
+    db.commit()
+    return {"received": True, "status": "paid"}
 
 @app.get("/")
 def root():
