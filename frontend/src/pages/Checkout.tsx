@@ -5,8 +5,27 @@ import { Order } from '../types';
 
 declare global {
   interface Window {
-    WhopElements?: any;
+    WhopElements?: () => WhopElementsApi;
   }
+}
+
+interface WhopElementsApi {
+  checkout: {
+    create: (options: {
+      plan: string;
+      metadata: Record<string, string>;
+      returnUrl: string;
+      onLoadingChange?: (loading: boolean) => void;
+      onError?: (error: { message: string }) => void;
+    }) => WhopCheckoutHandle;
+  };
+}
+
+interface WhopCheckoutHandle {
+  create: (type: 'checkout') => {
+    mount: (target: HTMLElement) => void;
+  };
+  destroy: () => void;
 }
 
 // The server selects the Whop plan and enforces the product price.
@@ -27,6 +46,7 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
   const [isLoadingSdk, setIsLoadingSdk] = useState(true);
   const [mountError, setMountError] = useState<string | null>(null);
   const checkoutContainerRef = useRef<HTMLDivElement>(null);
+  const checkoutHandleRef = useRef<WhopCheckoutHandle | null>(null);
 
   // Initialize order on server and mount Whop Embedded Checkout
   useEffect(() => {
@@ -35,6 +55,8 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
     async function initCheckout() {
       setIsLoadingSdk(true);
       setMountError(null);
+      checkoutHandleRef.current?.destroy();
+      checkoutHandleRef.current = null;
 
       try {
         // 1. Create pending order on server to obtain order_id for metadata
@@ -103,15 +125,25 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
             order_id: generatedOrderId,
             account_id: WHOP_BIZ_ACCOUNT_ID
           },
-          returnUrl: returnUrl
+          returnUrl,
+          onLoadingChange: loading => {
+            if (isMounted) setIsLoadingSdk(loading);
+          },
+          onError: error => {
+            if (isMounted) {
+              setMountError(error.message || 'Whop Checkout could not be loaded.');
+              setIsLoadingSdk(false);
+            }
+          },
         });
 
+        checkoutHandleRef.current = checkoutHandle;
         checkoutHandle.create('checkout').mount(checkoutContainerRef.current);
         setIsLoadingSdk(false);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
           console.error('[Whop React Checkout]', err);
-          setMountError(err.message || 'Failed to initialize Whop Checkout');
+          setMountError(err instanceof Error ? err.message : 'Failed to initialize Whop Checkout');
           setIsLoadingSdk(false);
         }
       }
@@ -121,6 +153,8 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
 
     return () => {
       isMounted = false;
+      checkoutHandleRef.current?.destroy();
+      checkoutHandleRef.current = null;
     };
   }, [email, phoneModel]);
 
@@ -251,12 +285,10 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
             </div>
 
             {/* Whop Elements mounting target */}
-            <div 
-              ref={checkoutContainerRef} 
-              className="min-h-[460px] bg-[#08090d] rounded-xl border border-[#232738] p-4 flex items-center justify-center relative"
-            >
+            <div className="min-h-[460px] bg-[#08090d] rounded-xl border border-[#232738] p-4 relative">
+              <div ref={checkoutContainerRef} className="min-h-[420px]" />
               {isLoadingSdk && (
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center space-y-3">
                   <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
                   <p className="font-rajdhani text-sm text-slate-400 uppercase tracking-wider">
                     Mounting Whop Checkout Element...
@@ -265,7 +297,7 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
               )}
 
               {mountError && (
-                <div className="p-6 text-center space-y-3">
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#08090d]">
                   <p className="text-xs font-mono text-red-400 font-bold">{mountError}</p>
                   <button 
                     onClick={() => window.location.reload()}
