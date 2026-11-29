@@ -51,6 +51,7 @@ def init_and_seed_db():
         device_id TEXT NOT NULL,
         compatibility TEXT DEFAULT 'verified',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (product_id) REFERENCES products(id),
         FOREIGN KEY (device_id) REFERENCES devices(id)
     );

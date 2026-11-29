@@ -136,7 +136,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ product, onBack, o
 
         {/* Right Column: Sticky Purchase Box */}
         <div className="space-y-6">
-          <div className="bg-[#10121a] border border-red-500/40 rounded-2xl p-6 shadow-glow/20 space-y-6 sticky top-24">
+          <div className="bg-[#10121a] border border-red-500/40 rounded-2xl p-6 shadow-glow space-y-6 sticky top-24">
             <div className="space-y-1">
               <span className="text-xs font-mono uppercase text-slate-400">Total Purchase Price</span>
               <div className="flex items-baseline gap-3">

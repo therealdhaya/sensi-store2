@@ -57,7 +57,7 @@ export const DeviceFinder: React.FC<DeviceFinderProps> = ({ onSearchComplete }) 
             onClick={() => { setSelectedOS('android'); setSelectedBrand('Samsung'); }}
             className={`p-3.5 rounded-xl border flex items-center justify-center gap-3 font-rajdhani font-bold text-base transition-all ${
               selectedOS === 'android'
-                ? 'bg-red-500/15 border-red-500 text-white shadow-glow/40'
+                ? 'bg-red-500/10 border-red-500 text-white shadow-glow'
                 : 'bg-[#181b26] border-[#232738] text-slate-400 hover:text-white hover:border-slate-600'
             }`}
           >
@@ -69,7 +69,7 @@ export const DeviceFinder: React.FC<DeviceFinderProps> = ({ onSearchComplete }) 
             onClick={() => { setSelectedOS('ios'); setSelectedBrand('Apple'); }}
             className={`p-3.5 rounded-xl border flex items-center justify-center gap-3 font-rajdhani font-bold text-base transition-all ${
               selectedOS === 'ios'
-                ? 'bg-red-500/15 border-red-500 text-white shadow-glow/40'
+                ? 'bg-red-500/10 border-red-500 text-white shadow-glow'
                 : 'bg-[#181b26] border-[#232738] text-slate-400 hover:text-white hover:border-slate-600'
             }`}
           >
@@ -91,7 +91,7 @@ export const DeviceFinder: React.FC<DeviceFinderProps> = ({ onSearchComplete }) 
               onClick={() => { setSelectedBrand(brand); setSelectedModel('All'); }}
               className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
                 selectedBrand === brand
-                  ? 'bg-red-600 text-white shadow-glow/50 border border-red-400'
+                  ? 'bg-red-600 text-white shadow-glow border border-red-400'
                   : 'bg-[#181b26] text-slate-300 border border-[#232738] hover:border-slate-600 hover:text-white'
               }`}
             >
