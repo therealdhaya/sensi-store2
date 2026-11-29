@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#08090d] text-slate-100 font-inter min-h-screen;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-rajdhani tracking-wide;
+  }
+}
+
+@layer components {
+  .btn-esports-primary {
+    @apply bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-bold py-2.5 px-5 rounded-lg shadow-glow hover:shadow-glow-lg transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 border border-red-500/40 inline-flex items-center justify-center gap-2;
+    min-height: 44px;
+  }
+
+  .btn-esports-outline {
+    @apply bg-slate-900/60 hover:bg-red-500/10 text-slate-100 hover:text-white font-semibold py-2.5 px-5 rounded-lg border border-slate-700 hover:border-red-500/60 transition-all duration-200 inline-flex items-center justify-center gap-2;
+    min-height: 44px;
+  }
+
+  .card-esports {
+    @apply bg-[#10121a] border border-[#232738] rounded-xl hover:border-red-500/40 transition-all duration-300 shadow-card hover:shadow-glow/20;
+  }
+
+  .badge-tier-premium {
+    @apply bg-gradient-to-r from-red-600/20 to-orange-600/20 text-red-400 border border-red-500/40 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1;
+  }
+
+  .badge-tier-pro {
+    @apply bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1;
+  }
+
+  .badge-tier-basic {
+    @apply bg-slate-800/60 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #08090d;
+}
+::-webkit-scrollbar-thumb {
+  background: #232738;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ef4444;
+}

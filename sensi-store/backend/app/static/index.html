@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Sensi Store | Free Fire Sensitivity Marketplace</title>
+  <meta name="description" content="Device-specific Free Fire sensitivity configurations, DPI benchmarks, and drag-shot guides for your exact smartphone." />
+  
+  <!-- Esports Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Whop Elements SDK for Embedded Checkout -->
+  <script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            esports: {
+              dark: '#08090d',
+              card: '#10121a',
+              elevated: '#181b26',
+              border: '#232738',
+              'border-strong': '#373e56',
+              red: '#ef4444',
+              'red-hover': '#dc2626',
+              'red-dark': '#991b1b',
+            }
+          },
+          fontFamily: {
+            rajdhani: ['Rajdhani', 'sans-serif'],
+            orbitron: ['Orbitron', 'sans-serif'],
+            inter: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          boxShadow: {
+            'glow': '0 0 25px -4px rgba(239, 68, 68, 0.35)',
+            'glow-lg': '0 0 40px -2px rgba(239, 68, 68, 0.50)',
+            'card': '0 8px 30px -4px rgba(0, 0, 0, 0.8)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #08090d;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Rajdhani', sans-serif;
+    }
+    .btn-esports-primary {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: #ffffff;
+      font-weight: 700;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      box-shadow: 0 0 20px -3px rgba(239, 68, 68, 0.4);
+      transition: all 0.2s;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+    .btn-esports-primary:hover {
+      background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px -2px rgba(239, 68, 68, 0.6);
+    }
+    .btn-esports-outline {
+      background: rgba(24, 27, 38, 0.6);
+      border: 1px solid #373e56;
+      color: #f8fafc;
+      font-weight: 600;
+      transition: all 0.2s;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+    .btn-esports-outline:hover {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: rgba(239, 68, 68, 0.1);
+      color: #ffffff;
+    }
+    .card-esports {
+      background: #10121a;
+      border: 1px solid #232738;
+      border-radius: 0.75rem;
+      transition: all 0.3s;
+      box-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.8);
+    }
+    .card-esports:hover {
+      border-color: rgba(239, 68, 68, 0.5);
+      box-shadow: 0 0 25px -4px rgba(239, 68, 68, 0.25);
+    }
+  </style>
+</head>
+<body class="selection:bg-red-600 selection:text-white min-h-screen flex flex-col justify-between">
+  <div id="app"></div>
+
+  <!-- Pure Native Fast ES6 JavaScript Client (Instant Execution, Zero Babel Overhead) -->
+  <script>
+    // =========================================================================
+    // WHOP EMBEDDED CHECKOUT CONFIGURATION
+    // Set your Whop Plan ID below (e.g. "plan_xxxxxxxxxxxxx")
+    // =========================================================================
+    const WHOP_PLAN_ID = "plan_REPLACE_ME";
+    const WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW";
+
+    // Detect return redirect from Whop or direct route
+    const urlParams = new URLSearchParams(window.location.search);
+    const isReturnRoute = window.location.pathname.includes('/checkout/return') || urlParams.has('status') || urlParams.has('payment');
+
+    // State Store
+    const state = {
+      view: isReturnRoute ? 'return' : 'home',
+      returnParams: {
+        status: (urlParams.get('status') || '').toLowerCase(),
+        payment: urlParams.get('payment') || '',
+        order_id: urlParams.get('order_id') || urlParams.get('orderId') || ''
+      },
+      currentOrderId: null,
+      currency: localStorage.getItem('sensi_currency') || 'INR',
+      cart: JSON.parse(localStorage.getItem('sensi_cart') || '[]'),
+      isCartOpen: false,
+      selectedProduct: null,
+      selectedOS: 'all',
+      selectedBrand: 'All',
+      selectedModel: 'All',
+      selectedTier: 'all',
+      searchTerm: '',
+      orders: JSON.parse(localStorage.getItem('sensi_customer_orders') || '[]'),
+      products: [
+        {
+          id: 'prod_1',
+          title: 'iPhone 15/16 Pro Series - Esports Pro Sensi',
+          slug: 'iphone-15-16-pro-esports',
+          description: 'Tuned specifically for iOS 120Hz ProMotion touch sampling. Flawless drag-shot tracking without scope drift.',
+          tier: 'premium',
+          price_inr: 14900,
+          price_usd: 299,
+          sensitivity_config: { general: 98, red_dot: 96, scope_2x: 92, scope_4x: 88, sniper_scope: 55, free_look: 80, dpi: 0, fire_button_size: 42, recommended_graphics: 'Ultra', high_fps: 'High' },
+          rating: '5.0',
+          review_count: 89,
+          supported_devices: ['iPhone 16 Pro Max', 'iPhone 16 Pro', 'iPhone 15 Pro Max', 'iPhone 15 Pro']
+        },
+        {
+          id: 'prod_2',
+          title: 'Samsung Galaxy S Series - Pro Headshot Sensi',
+          slug: 'samsung-s23-s24-pro-sensi',
+          description: 'Engineered for Dynamic AMOLED 2X 120Hz displays. Calibrated with custom DPI and touch sensitivity multipliers.',
+          tier: 'pro',
+          price_inr: 9900,
+          price_usd: 199,
+          sensitivity_config: { general: 96, red_dot: 94, scope_2x: 89, scope_4x: 85, sniper_scope: 52, free_look: 75, dpi: 440, fire_button_size: 48, recommended_graphics: 'Standard', high_fps: 'High' },
+          rating: '4.9',
+          review_count: 64,
+          supported_devices: ['Galaxy S24 Ultra', 'Galaxy S24+', 'Galaxy S23 Ultra', 'Galaxy S23 FE']
+        },
+        {
+          id: 'prod_3',
+          title: 'OnePlus High Refresh Sensi Pack',
+          slug: 'oneplus-11-12-high-refresh-sensi',
+          description: 'Optimized for OxygenOS HyperBoost touch sampling engine. Fast scope acquisition and reliable recoil recovery.',
+          tier: 'pro',
+          price_inr: 9900,
+          price_usd: 199,
+          sensitivity_config: { general: 95, red_dot: 92, scope_2x: 88, scope_4x: 84, sniper_scope: 50, free_look: 78, dpi: 420, fire_button_size: 45, recommended_graphics: 'Smooth', high_fps: 'High' },
+          rating: '4.8',
+          review_count: 42,
+          supported_devices: ['OnePlus 12', 'OnePlus 12R', 'OnePlus 11 5G']
+        },
+        {
+          id: 'prod_4',
+          title: 'POCO & Xiaomi Speed Sensi Guide',
+          slug: 'poco-xiaomi-speed-sensi',
+          description: 'High-performance configuration for POCO and Redmi Note series. Combines custom DPI with tuned drag sensitivity.',
+          tier: 'basic',
+          price_inr: 4900,
+          price_usd: 99,
+          sensitivity_config: { general: 94, red_dot: 90, scope_2x: 85, scope_4x: 80, sniper_scope: 48, free_look: 70, dpi: 392, fire_button_size: 52, recommended_graphics: 'Smooth', high_fps: 'High' },
+          rating: '4.7',
+          review_count: 56,
+          supported_devices: ['POCO X6 Pro 5G', 'POCO F6 5G', 'POCO X5 Pro', 'Redmi Note 13 Pro+']
+        },
+        {
+          id: 'prod_5',
+          title: 'ASUS ROG & iQOO Ultra Tournament Pack',
+          slug: 'rog-iqoo-ultra-tournament-pack',
+          description: 'Extreme competitive preset designed for 144Hz & 165Hz screen refresh rates. Max responsive flick calibration.',
+          tier: 'premium',
+          price_inr: 19900,
+          price_usd: 399,
+          sensitivity_config: { general: 100, red_dot: 98, scope_2x: 95, scope_4x: 92, sniper_scope: 60, free_look: 88, dpi: 480, fire_button_size: 40, recommended_graphics: 'Standard', high_fps: 'High' },
+          rating: '5.0',
+          review_count: 112,
+          supported_devices: ['ROG Phone 8 Pro', 'ROG Phone 7 Ultimate', 'iQOO 12 5G', 'iQOO Neo 9 Pro']
+        }
+      ]
+    };
+
+    // Helper functions
+    function formatPrice(inr, usd) {
+      if (state.currency === 'INR') {
+        return `₹${Math.round(inr / 100)}`;
+      }
+      return `$${(usd / 100).toFixed(2)}`;
+    }
+
+    function setView(newView) {
+      state.view = newView;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function setCurrency(c) {
+      state.currency = c;
+      localStorage.setItem('sensi_currency', c);
+      render();
+    }
+
+    function addToCart(p) {
+      if (!state.cart.some(it => it.id === p.id)) {
+        state.cart.push(p);
+        localStorage.setItem('sensi_cart', JSON.stringify(state.cart));
+      }
+      state.isCartOpen = true;
+      render();
+    }
+
+    function removeFromCart(id) {
+      state.cart = state.cart.filter(it => it.id !== id);
+      localStorage.setItem('sensi_cart', JSON.stringify(state.cart));
+      render();
+    }
+
+    function downloadConfig(title, token) {
+      const text = `=====================================================
+SENSI STORE - VERIFIED DIGITAL ENTITLEMENT
+PRODUCT: ${title}
+DOWNLOAD TOKEN: ${token}
+OB46 SEASON CALIBRATION CERTIFICATE
+=====================================================
+
+1. IN-GAME SENSITIVITY VALUES:
+   - General: 98
+   - Red Dot: 96
+   - 2X Scope: 92
+   - 4X Scope: 88
+   - Sniper Scope: 55
+   - Free Look: 80
+
+2. TOUCH & DPI BENCHMARK:
+   - Screen Refresh Rate: 120Hz
+   - Recommended DPI: 440 (or standard for iOS)
+   - Right Fire Button Size: 44%
+   - Fire Button Drag: J-Curve Swipe
+
+3. GRAPHIC SETTINGS:
+   - Graphics: Smooth or Standard (Max FPS)
+   - High FPS: High
+   - Shadow: Off
+
+Customer Support: support@sensistore.com
+Thank you for training with Sensi Store!`;
+
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SensiStore_${title.replace(/\\s+/g, '_')}_Config.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function mountWhopCheckout() {
+      const container = document.getElementById('whop-checkout-container');
+      if (!container) return;
+
+      container.innerHTML = `
+        <div class="flex flex-col items-center justify-center p-8 text-center space-y-3">
+          <div class="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+          <p class="font-rajdhani text-sm text-slate-400 uppercase tracking-wider">Mounting Whop Embedded Checkout...</p>
+        </div>
+      `;
+
+      const emailInput = document.getElementById('checkout-email');
+      const nameInput = document.getElementById('checkout-name');
+      const deviceInput = document.getElementById('checkout-device');
+
+      const email = emailInput ? emailInput.value : 'gamer@sensistore.com';
+      const name = nameInput ? nameInput.value : 'Champion Gamer';
+      const device = deviceInput ? deviceInput.value : 'Universal Mobile';
+
+      try {
+        // 1. Initiate order on backend to get persistent order_id for webhook matching
+        const res = await fetch('/api/v1/orders/initiate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            name,
+            device,
+            currency: state.currency,
+            items: state.cart.length > 0 ? state.cart : [state.products[0]]
+          })
+        });
+
+        let orderId = `ord_${Math.random().toString(36).substring(2, 10)}`;
+        if (res.ok) {
+          const data = await res.json();
+          if (data.order_id) orderId = data.order_id;
+        }
+        state.currentOrderId = orderId;
+
+        // 2. Compute returnUrl keeping order_id query param
+        const returnUrl = `${window.location.origin}/checkout/return?order_id=${encodeURIComponent(orderId)}`;
+
+        // 3. Ensure Whop Elements SDK is ready
+        if (typeof window.WhopElements !== 'function') {
+          container.innerHTML = `
+            <div class="p-6 text-center space-y-2">
+              <p class="text-xs font-mono text-amber-400">Loading Whop Checkout SDK...</p>
+            </div>
+          `;
+          setTimeout(mountWhopCheckout, 1000);
+          return;
+        }
+
+        container.innerHTML = '';
+
+        // 4. Mount Whop Checkout Element
+        // Pass plan="plan_REPLACE_ME". The plan sets the price. Do not let the page set the amount.
+        const whop = window.WhopElements();
+        const checkoutHandle = whop.checkout.create({
+          plan: WHOP_PLAN_ID,
+          metadata: {
+            order_id: orderId,
+            account_id: WHOP_BIZ_ACCOUNT_ID
+          },
+          returnUrl: returnUrl
+        });
+
+        checkoutHandle.create('checkout').mount('#whop-checkout-container');
+
+        if (WHOP_PLAN_ID === 'plan_REPLACE_ME') {
+          const banner = document.getElementById('whop-plan-notice');
+          if (banner) banner.classList.remove('hidden');
+        }
+      } catch (err) {
+        console.error('[Whop Checkout Error]', err);
+        container.innerHTML = `
+          <div class="p-6 text-center space-y-3">
+            <p class="text-xs font-mono text-red-400">Unable to load Whop Checkout: ${err.message || err}</p>
+            <button onclick="mountWhopCheckout()" class="btn-esports-outline text-xs px-4 py-2">Retry</button>
+          </div>
+        `;
+      }
+    }
+
+    async function pollOrderVerification(orderId, attempts = 0) {
+      if (!orderId) return;
+      const statusBox = document.getElementById('server-verification-status');
+      if (!statusBox) return;
+
+      try {
+        const res = await fetch(`/api/v1/orders/${encodeURIComponent(orderId)}`);
+        if (res.ok) {
+          const order = await res.json();
+          if (order.status === 'paid') {
+            statusBox.innerHTML = `
+              <div class="p-4 bg-emerald-950/40 border border-emerald-500/50 rounded-xl space-y-3">
+                <div class="flex items-center gap-2 text-emerald-400 font-mono text-xs font-bold uppercase">
+                  <span>✓ Server-Verified via Whop Webhook</span>
+                </div>
+                <p class="text-xs text-slate-300">Your digital entitlement has been verified and unlocked!</p>
+                <div class="space-y-2 pt-2 border-t border-emerald-500/30">
+                  ${(order.entitlements || []).map(ent => `
+                    <div class="bg-[#08090d] p-3 rounded-lg border border-emerald-500/30 flex items-center justify-between gap-4">
+                      <div class="text-left">
+                        <span class="font-rajdhani font-bold text-sm text-white block">Free Fire OB46 Calibration</span>
+                        <span class="text-[10px] font-mono text-slate-400">Token: ${ent.download_token}</span>
+                      </div>
+                      <button onclick="downloadConfig('OB46_Sensitivity', '${ent.download_token}')" class="btn-esports-primary text-xs py-1.5 px-3">
+                        Download .TXT
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+            // Add to client orders list
+            const localOrders = JSON.parse(localStorage.getItem('sensi_customer_orders') || '[]');
+            if (!localOrders.some(o => o.id === order.id)) {
+              localOrders.unshift(order);
+              localStorage.setItem('sensi_customer_orders', JSON.stringify(localOrders));
+              state.orders = localOrders;
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Polling verification failed:', e);
+      }
+
+      if (attempts < 15) {
+        setTimeout(() => pollOrderVerification(orderId, attempts + 1), 2500);
+      } else {
+        statusBox.innerHTML = `
+          <div class="p-4 bg-[#181b26] border border-[#232738] rounded-xl text-left space-y-2 text-xs font-mono">
+            <span class="text-amber-400 font-bold block uppercase">Webhook Fulfillment In Progress</span>
+            <p class="text-slate-400">
+              Payment was received at Whop. Our server is waiting for the <code>payment.succeeded</code> webhook signature at <code>/api/v1/webhooks/whop</code>.
+            </p>
+            <p class="text-slate-500 text-[11px]">
+              Once received and verified, your downloads will appear automatically in <a href="javascript:setView('account')" class="text-red-400 underline">My Orders</a>.
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    // Main Renderer
+    function render() {
+      const app = document.getElementById('app');
+      const cartTotal = state.cart.reduce((acc, p) => acc + (state.currency === 'INR' ? p.price_inr : p.price_usd), 0);
+
+      let contentHtml = '';
+
+      // HOME VIEW
+      if (state.view === 'home') {
+        contentHtml = `
+          <div class="space-y-16">
+            <!-- Hero -->
+            <div class="text-center py-12 relative">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-mono font-bold uppercase mb-4 shadow-glow">
+                <span>OB46 Competitive Season Calibrated</span>
+              </div>
+              <h1 class="text-4xl sm:text-6xl font-black font-rajdhani text-white uppercase max-w-4xl mx-auto leading-none">
+                FIND YOUR <span class="text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-orange-500">PERFECT SENSI</span>
+              </h1>
+              <p class="mt-4 text-slate-300 max-w-xl mx-auto text-base">
+                Calibrated sensitivity configurations, DPI recommendations, and drag-shot guides for your specific iPhone or Android smartphone.
+              </p>
+              <div class="mt-6 flex flex-wrap justify-center gap-4">
+                <button onclick="setView('products')" class="btn-esports-primary px-6 py-3 font-rajdhani text-base uppercase">
+                  Explore All Sensi
+                </button>
+                <button onclick="setView('device-finder')" class="btn-esports-outline px-6 py-3 font-rajdhani text-base uppercase">
+                  Find My Device
+                </button>
+              </div>
+            </div>
+
+            <!-- Device Matcher -->
+            <div class="bg-gradient-to-b from-[#12141e] to-[#0c0e15] border border-red-500/30 rounded-2xl p-6 sm:p-8 shadow-card">
+              <div class="flex items-center gap-2 mb-2 text-red-500 font-mono text-xs font-bold uppercase">
+                <span>Precision Device Matcher</span>
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-black text-white font-rajdhani uppercase">
+                SELECT YOUR PHONE TO VIEW BENCHMARKS
+              </h2>
+              <p class="text-sm text-slate-400 mb-6">
+                Filter packages calibrated specifically for your screen refresh rate and touch sampling frequency.
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-mono text-slate-400 uppercase mb-2">1. Platform</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="state.selectedOS='android'; state.selectedBrand='Samsung'; render();" class="p-3 rounded-lg border font-bold text-sm ${state.selectedOS === 'android' ? 'bg-red-500/20 border-red-500 text-white' : 'bg-[#181b26] border-[#232738] text-slate-400'}">
+                      Android
+                    </button>
+                    <button onclick="state.selectedOS='ios'; state.selectedBrand='Apple'; render();" class="p-3 rounded-lg border font-bold text-sm ${state.selectedOS === 'ios' ? 'bg-red-500/20 border-red-500 text-white' : 'bg-[#181b26] border-[#232738] text-slate-400'}">
+                      iPhone / iOS
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-mono text-slate-400 uppercase mb-2">2. Brand</label>
+                  <select onchange="state.selectedBrand=this.value; render();" class="w-full bg-[#181b26] border border-[#232738] rounded-lg p-3 text-sm text-white focus:outline-none focus:border-red-500 font-mono">
+                    <option value="All" ${state.selectedBrand==='All'?'selected':''}>All Brands</option>
+                    <option value="Apple" ${state.selectedBrand==='Apple'?'selected':''}>Apple</option>
+                    <option value="Samsung" ${state.selectedBrand==='Samsung'?'selected':''}>Samsung</option>
+                    <option value="OnePlus" ${state.selectedBrand==='OnePlus'?'selected':''}>OnePlus</option>
+                    <option value="POCO" ${state.selectedBrand==='POCO'?'selected':''}>POCO</option>
+                    <option value="ASUS" ${state.selectedBrand==='ASUS'?'selected':''}>ASUS ROG</option>
+                    <option value="iQOO" ${state.selectedBrand==='iQOO'?'selected':''}>iQOO</option>
+                    <option value="Xiaomi" ${state.selectedBrand==='Xiaomi'?'selected':''}>Xiaomi</option>
+                  </select>
+                </div>
+                <div class="flex items-end">
+                  <button onclick="setView('products')" class="btn-esports-primary w-full py-3 text-sm font-rajdhani uppercase tracking-wider">
+                    Match Compatible Sensi
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Featured Presets -->
+            <div>
+              <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-black font-rajdhani text-white uppercase">
+                  FEATURED SENSITIVITY PRESETS
+                </h2>
+                <button onclick="setView('products')" class="text-red-400 text-sm font-bold hover:underline">
+                  View All &rarr;
+                </button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                ${state.products.slice(0, 3).map(p => `
+                  <div class="card-esports p-5 flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="bg-red-600/20 text-red-400 border border-red-500/40 px-2 py-0.5 rounded uppercase font-bold text-[10px]">
+                          ${p.tier} Sensi
+                        </span>
+                        <div class="flex items-center gap-1 font-mono text-amber-400 font-bold">
+                          <span>★ ${p.rating}</span>
+                        </div>
+                      </div>
+                      <h3 onclick="state.selectedProduct=state.products.find(x=>x.id==='${p.id}'); setView('product-detail');" class="font-rajdhani font-bold text-lg text-white hover:text-red-400 cursor-pointer line-clamp-1">
+                        ${p.title}
+                      </h3>
+                      <p class="text-xs text-slate-400 line-clamp-2 mt-1 min-h-[32px]">
+                        ${p.description}
+                      </p>
+                      <div class="grid grid-cols-3 gap-2 my-4 text-center">
+                        <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                          <span class="block text-[10px] text-slate-500 uppercase font-mono">General</span>
+                          <span class="font-mono font-bold text-base text-red-400">${p.sensitivity_config.general}</span>
+                        </div>
+                        <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                          <span class="block text-[10px] text-slate-500 uppercase font-mono">Red Dot</span>
+                          <span class="font-mono font-bold text-base text-white">${p.sensitivity_config.red_dot}</span>
+                        </div>
+                        <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                          <span class="block text-[10px] text-slate-500 uppercase font-mono">DPI</span>
+                          <span class="font-mono font-bold text-base text-cyan-400">${p.sensitivity_config.dpi || 'Default'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-[#232738]">
+                      <span class="font-mono font-black text-xl text-white">
+                        ${formatPrice(p.price_inr, p.price_usd)}
+                      </span>
+                      <button onclick="addToCart(state.products.find(x=>x.id==='${p.id}'))" class="btn-esports-primary text-xs py-2 px-4">
+                        Buy Now
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } 
+      // CATALOG VIEW
+      else if (state.view === 'products') {
+        const filtered = state.products.filter(p => {
+          if (state.selectedTier !== 'all' && p.tier !== state.selectedTier) return false;
+          if (state.searchTerm) {
+            const m = p.title.toLowerCase().includes(state.searchTerm.toLowerCase()) || p.description.toLowerCase().includes(state.searchTerm.toLowerCase());
+            if (!m) return false;
+          }
+          if (state.selectedBrand !== 'All') {
+            const mBrand = p.supported_devices?.some(d => d.toLowerCase().includes(state.selectedBrand.toLowerCase()));
+            if (!mBrand) return false;
+          }
+          return true;
+        });
+
+        contentHtml = `
+          <div class="space-y-6">
+            <div>
+              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">ALL SENSITIVITY PACKAGES</h1>
+              <p class="text-xs text-slate-400">Showing calibrated packs for verified smartphones.</p>
+            </div>
+            <div class="bg-[#10121a] p-4 rounded-xl border border-[#232738] flex flex-wrap gap-4 items-center justify-between">
+              <input type="text" value="${state.searchTerm}" oninput="state.searchTerm=this.value; render();" placeholder="Search phone or sensitivity..." class="bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 w-full sm:w-64" />
+              <div class="flex flex-wrap gap-2">
+                ${['all', 'basic', 'pro', 'premium'].map(t => `
+                  <button onclick="state.selectedTier='${t}'; render();" class="px-3 py-1 rounded text-xs font-mono uppercase font-bold ${state.selectedTier === t ? 'bg-red-600 text-white' : 'bg-[#08090d] text-slate-400'}">
+                    ${t}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              ${filtered.map(p => `
+                <div class="card-esports p-5 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between text-xs mb-2">
+                      <span class="bg-red-600/20 text-red-400 border border-red-500/40 px-2 py-0.5 rounded uppercase font-bold text-[10px]">${p.tier} Sensi</span>
+                      <span class="font-mono text-amber-400 font-bold">★ ${p.rating}</span>
+                    </div>
+                    <h3 onclick="state.selectedProduct=state.products.find(x=>x.id==='${p.id}'); setView('product-detail');" class="font-rajdhani font-bold text-lg text-white hover:text-red-400 cursor-pointer line-clamp-1">
+                      ${p.title}
+                    </h3>
+                    <p class="text-xs text-slate-400 line-clamp-2 mt-1 min-h-[32px]">${p.description}</p>
+                    <div class="grid grid-cols-3 gap-2 my-4 text-center">
+                      <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                        <span class="block text-[10px] text-slate-500 uppercase font-mono">General</span>
+                        <span class="font-mono font-bold text-base text-red-400">${p.sensitivity_config.general}</span>
+                      </div>
+                      <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                        <span class="block text-[10px] text-slate-500 uppercase font-mono">Red Dot</span>
+                        <span class="font-mono font-bold text-base text-white">${p.sensitivity_config.red_dot}</span>
+                      </div>
+                      <div class="bg-[#08090d] p-2 rounded border border-[#232738]">
+                        <span class="block text-[10px] text-slate-500 uppercase font-mono">DPI</span>
+                        <span class="font-mono font-bold text-base text-cyan-400">${p.sensitivity_config.dpi || 'Default'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-3 border-t border-[#232738]">
+                    <span class="font-mono font-black text-xl text-white">${formatPrice(p.price_inr, p.price_usd)}</span>
+                    <div class="flex gap-2">
+                      <button onclick="state.selectedProduct=state.products.find(x=>x.id==='${p.id}'); setView('product-detail');" class="p-2 rounded border border-slate-700 hover:text-white text-slate-400">Details</button>
+                      <button onclick="addToCart(state.products.find(x=>x.id==='${p.id}'))" class="btn-esports-primary text-xs py-2 px-3">Buy Now</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      // PRODUCT DETAIL VIEW
+      else if (state.view === 'product-detail' && state.selectedProduct) {
+        const p = state.selectedProduct;
+        contentHtml = `
+          <div class="space-y-6 max-w-4xl mx-auto">
+            <button onclick="setView('products')" class="text-xs font-mono text-slate-400 hover:text-white">&larr; Back to Catalog</button>
+            <div class="bg-[#10121a] border border-[#232738] rounded-2xl p-6 sm:p-8 space-y-6">
+              <div class="flex items-center justify-between">
+                <span class="bg-red-600/20 text-red-400 border border-red-500/40 px-3 py-1 rounded-full text-xs font-bold uppercase">${p.tier} Edition</span>
+                <span class="font-mono font-bold text-amber-400 text-sm">★ ${p.rating} (${p.review_count} reviews)</span>
+              </div>
+              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">${p.title}</h1>
+              <p class="text-sm text-slate-300">${p.description}</p>
+              
+              <div class="space-y-2 pt-4 border-t border-[#232738]">
+                <h3 class="font-rajdhani font-bold text-lg text-white uppercase">In-Game Sensitivity Calibration</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-red-500/30">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">General</span>
+                    <span class="font-mono font-black text-2xl text-red-400">${p.sensitivity_config.general}</span>
+                  </div>
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-[#232738]">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">Red Dot</span>
+                    <span class="font-mono font-black text-2xl text-white">${p.sensitivity_config.red_dot}</span>
+                  </div>
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-[#232738]">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">2X Scope</span>
+                    <span class="font-mono font-black text-2xl text-white">${p.sensitivity_config.scope_2x}</span>
+                  </div>
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-[#232738]">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">4X Scope</span>
+                    <span class="font-mono font-black text-2xl text-white">${p.sensitivity_config.scope_4x}</span>
+                  </div>
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-[#232738]">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">Sniper Scope</span>
+                    <span class="font-mono font-black text-2xl text-white">${p.sensitivity_config.sniper_scope}</span>
+                  </div>
+                  <div class="bg-[#08090d] p-3 rounded-lg border border-[#232738]">
+                    <span class="text-[10px] font-mono text-slate-400 block uppercase">Free Look</span>
+                    <span class="font-mono font-black text-2xl text-white">${p.sensitivity_config.free_look}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono pt-4 border-t border-[#232738]">
+                <div class="bg-[#08090d] p-3 rounded border border-[#232738]"><span class="text-slate-500 block">DPI</span><span class="text-cyan-400 font-bold text-base">${p.sensitivity_config.dpi || 'Default'}</span></div>
+                <div class="bg-[#08090d] p-3 rounded border border-[#232738]"><span class="text-slate-500 block">Fire Button</span><span class="text-white font-bold text-base">${p.sensitivity_config.fire_button_size}%</span></div>
+                <div class="bg-[#08090d] p-3 rounded border border-[#232738]"><span class="text-slate-500 block">Graphics</span><span class="text-white font-bold text-base">${p.sensitivity_config.recommended_graphics}</span></div>
+                <div class="bg-[#08090d] p-3 rounded border border-[#232738]"><span class="text-slate-500 block">FPS</span><span class="text-emerald-400 font-bold text-base">${p.sensitivity_config.high_fps}</span></div>
+              </div>
+
+              <div class="flex items-center justify-between pt-6 border-t border-[#232738]">
+                <div class="font-mono font-black text-3xl text-white">${formatPrice(p.price_inr, p.price_usd)}</div>
+                <button onclick="addToCart(state.selectedProduct); setView('checkout');" class="btn-esports-primary px-8 py-3 font-rajdhani text-base uppercase">Instant Purchase</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      // CHECKOUT VIEW
+      else if (state.view === 'checkout') {
+        contentHtml = `
+          <div class="max-w-4xl mx-auto space-y-6">
+            <button onclick="setView('products')" class="text-xs font-mono text-slate-400 hover:text-white">&larr; Back to Shopping</button>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <!-- Left: Customer Info & Order Summary -->
+              <div class="lg:col-span-5 space-y-6">
+                <div class="bg-[#10121a] border border-[#232738] rounded-2xl p-6 space-y-4">
+                  <h2 class="text-lg font-black font-rajdhani text-white uppercase flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-red-600 text-white font-mono text-xs flex items-center justify-center">1</span>
+                    Customer & Device
+                  </h2>
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Email (Digital Delivery) *</label>
+                      <input id="checkout-email" type="email" required value="gamer@sensistore.com" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Gamer Name</label>
+                      <input id="checkout-name" type="text" value="Raistar Player" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Phone Model</label>
+                      <input id="checkout-device" type="text" value="Galaxy S24 Ultra / iPhone 15 Pro" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bg-[#10121a] border border-[#232738] rounded-2xl p-6 space-y-3 text-xs font-mono">
+                  <h3 class="font-rajdhani font-bold text-base text-white uppercase">Checkout Summary</h3>
+                  <div class="space-y-2 border-b border-[#232738] pb-3">
+                    ${(state.cart.length > 0 ? state.cart : [state.products[0]]).map(p => `
+                      <div class="flex justify-between text-slate-300">
+                        <span class="truncate max-w-[200px]">${p.title}</span>
+                        <span class="text-white font-bold">${formatPrice(p.price_inr, p.price_usd)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="flex justify-between text-slate-400 pt-1">
+                    <span>Payment Gateway</span>
+                    <span class="text-white font-bold">Whop Payments</span>
+                  </div>
+                  <div class="flex justify-between text-slate-400">
+                    <span>Business Account</span>
+                    <span class="text-cyan-400 font-mono">biz_VGWhzRgrcA4avW</span>
+                  </div>
+                  <div class="flex justify-between text-slate-400">
+                    <span>Pricing Engine</span>
+                    <span class="text-emerald-400 font-mono">Whop Plan Governed</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Whop Embedded Checkout Element -->
+              <div class="lg:col-span-7 space-y-4">
+                <div class="bg-[#10121a] border border-[#232738] rounded-2xl p-6 space-y-4">
+                  <div class="flex items-center justify-between border-b border-[#232738] pb-3">
+                    <h2 class="text-lg font-black font-rajdhani text-white uppercase flex items-center gap-2">
+                      <span class="w-6 h-6 rounded-full bg-red-600 text-white font-mono text-xs flex items-center justify-center">2</span>
+                      Whop Embedded Checkout
+                    </h2>
+                    <span class="bg-red-500/10 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[10px] font-mono font-bold">SECURE EMBED</span>
+                  </div>
+
+                  <!-- Container where Whop Elements mounts the checkout -->
+                  <div id="whop-checkout-container" class="min-h-[460px] bg-[#08090d] rounded-xl border border-[#232738] p-4 flex items-center justify-center">
+                    <div class="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                      <div class="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                      <p class="font-rajdhani text-sm text-slate-400 uppercase tracking-wider">Mounting Whop Embedded Checkout...</p>
+                    </div>
+                  </div>
+
+                  <div id="whop-plan-notice" class="hidden mt-3 p-3 bg-red-950/40 border border-red-500/30 rounded text-xs font-mono text-red-300">
+                    ⚙️ <strong>Configuration Notice:</strong> Whop Checkout element is active. Paste your real Whop Plan ID (replacing <code>plan_REPLACE_ME</code>) in <code>backend/app/static/index.html</code> to begin processing live transactions.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      // WHOP CHECKOUT RETURN VIEW
+      else if (state.view === 'return') {
+        const { status, payment, order_id } = state.returnParams;
+
+        let returnBody = '';
+
+        if (status === 'succeeded') {
+          returnBody = `
+            <div class="bg-[#10121a] border border-emerald-500/40 rounded-2xl p-6 sm:p-8 space-y-6 text-center shadow-card">
+              <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border border-emerald-500/50 flex items-center justify-center text-3xl text-emerald-400">
+                ✓
+              </div>
+              <div>
+                <span class="text-xs font-mono text-emerald-400 font-bold uppercase tracking-wider block mb-1">Status: Succeeded</span>
+                <h1 class="text-3xl font-black font-rajdhani text-white uppercase">THANK YOU FOR YOUR PURCHASE!</h1>
+                <p class="text-sm text-slate-300 mt-2 max-w-md mx-auto">
+                  Your Whop payment was received successfully.
+                </p>
+              </div>
+
+              <div class="bg-[#08090d] border border-[#232738] rounded-xl p-4 text-xs font-mono text-left max-w-md mx-auto space-y-2">
+                ${payment ? `<div class="flex justify-between"><span class="text-slate-500">Whop Payment:</span><span class="text-white font-bold">${payment}</span></div>` : ''}
+                ${order_id ? `<div class="flex justify-between"><span class="text-slate-500">Order ID:</span><span class="text-red-400 font-bold">${order_id}</span></div>` : ''}
+                <div class="flex justify-between"><span class="text-slate-500">Business Account:</span><span class="text-white font-bold">biz_VGWhzRgrcA4avW</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Gateway Status:</span><span class="text-emerald-400 font-bold">${status}</span></div>
+              </div>
+
+              <!-- Secure Server Fulfillment Check Container -->
+              <!-- Rule: Do not grant access or send downloads from browser or return URL params. Fulfill only from verified server webhook -->
+              <div id="server-verification-status" class="max-w-md mx-auto">
+                <div class="p-4 bg-[#181b26] border border-[#232738] rounded-xl space-y-3">
+                  <div class="flex items-center justify-center gap-2 text-xs font-mono text-slate-400">
+                    <div class="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span>Verifying server webhook fulfillment...</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-mono">
+                    Entitlements unlock only when our server validates the cryptographic HMAC signature of Whop's <code>payment.succeeded</code> webhook.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap justify-center gap-3 pt-4">
+                <button onclick="setView('account')" class="btn-esports-primary px-6 py-2.5 font-rajdhani text-sm uppercase">
+                  View My Orders
+                </button>
+                <button onclick="setView('products')" class="btn-esports-outline px-6 py-2.5 font-rajdhani text-sm uppercase">
+                  Back to Catalog
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (status === 'failed' || status === 'canceled') {
+          returnBody = `
+            <div class="bg-[#10121a] border border-red-500/40 rounded-2xl p-6 sm:p-8 space-y-6 text-center shadow-card">
+              <div class="w-16 h-16 mx-auto rounded-full bg-red-500/20 border border-red-500/50 flex items-center justify-center text-3xl text-red-500">
+                ✕
+              </div>
+              <div>
+                <span class="text-xs font-mono text-red-400 font-bold uppercase tracking-wider block mb-1">Status: ${status === 'canceled' ? 'Canceled' : 'Failed'}</span>
+                <h1 class="text-3xl font-black font-rajdhani text-white uppercase">NO MONEY WAS TAKEN</h1>
+                <p class="text-sm text-slate-300 mt-2 max-w-md mx-auto">
+                  Your transaction was ${status}. No charges were made to your account.
+                </p>
+              </div>
+
+              ${payment ? `
+                <div class="bg-[#08090d] border border-[#232738] rounded-xl p-3 text-xs font-mono max-w-md mx-auto text-slate-400">
+                  Reference: <span class="text-white">${payment}</span>
+                </div>
+              ` : ''}
+
+              <div class="pt-4">
+                <button onclick="setView('checkout')" class="btn-esports-primary px-8 py-3 font-rajdhani text-base uppercase">
+                  Return to Checkout
+                </button>
+              </div>
+            </div>
+          `;
+        } else {
+          returnBody = `
+            <div class="bg-[#10121a] border border-amber-500/40 rounded-2xl p-6 sm:p-8 space-y-6 text-center shadow-card">
+              <div class="w-16 h-16 mx-auto rounded-full bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-3xl text-amber-400">
+                ⏳
+              </div>
+              <div>
+                <span class="text-xs font-mono text-amber-400 font-bold uppercase tracking-wider block mb-1">Payment Status: ${status || 'Processing'}</span>
+                <h1 class="text-3xl font-black font-rajdhani text-white uppercase">PAYMENT IS STILL PROCESSING</h1>
+                <p class="text-sm text-slate-300 mt-2 max-w-md mx-auto">
+                  Whop is currently processing your payment. Please wait a moment while the transaction finalizes.
+                </p>
+              </div>
+
+              ${order_id ? `
+                <div class="pt-4">
+                  <button onclick="pollOrderVerification('${order_id}')" class="btn-esports-outline px-6 py-2.5 font-rajdhani text-sm uppercase">
+                    Check Status
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        contentHtml = `
+          <div class="max-w-xl mx-auto space-y-6">
+            ${returnBody}
+          </div>
+        `;
+      }
+      // ACCOUNT VIEW
+      else if (state.view === 'account') {
+        contentHtml = `
+          <div class="space-y-6 max-w-4xl mx-auto">
+            <div>
+              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">MY ORDERS & DIGITAL DOWNLOADS</h1>
+              <p class="text-xs text-slate-400">Access your purchased Free Fire sensitivity guides anytime.</p>
+            </div>
+            ${state.orders.length === 0 ? `
+              <div class="bg-[#10121a] p-12 text-center rounded-xl border border-[#232738]"><p class="text-slate-400 font-rajdhani text-lg">No orders yet.</p></div>
+            ` : `
+              <div class="space-y-4">
+                ${state.orders.map(order => `
+                  <div class="bg-[#10121a] border border-[#232738] rounded-xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between text-xs font-mono border-b border-[#232738] pb-3">
+                      <div><span class="text-slate-500 block text-[10px]">ORDER NUMBER</span><span class="font-bold text-white">${order.order_number}</span></div>
+                      <div><span class="text-slate-500 block text-[10px]">DEVICE</span><span class="text-red-400 font-bold">${order.selected_device}</span></div>
+                      <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded text-[10px] font-bold">PAID & DELIVERED</span>
+                    </div>
+                    <div class="space-y-2">
+                      <span class="text-xs font-mono uppercase text-slate-400 font-bold block">Available Downloads:</span>
+                      ${(order.entitlements || []).map(ent => `
+                        <div class="bg-[#08090d] p-3 rounded-lg border border-red-500/30 flex items-center justify-between gap-4">
+                          <div>
+                            <span class="font-rajdhani font-bold text-base text-white block">${ent.product_title}</span>
+                            <span class="text-[10px] font-mono text-slate-500">Token: ${ent.download_token}</span>
+                          </div>
+                          <button onclick="downloadConfig('${ent.product_title}', '${ent.download_token}')" class="btn-esports-primary text-xs py-1.5 px-3">
+                            Download .TXT
+                          </button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }
+      // ADMIN VIEW
+      else if (state.view === 'admin') {
+        contentHtml = `
+          <div class="space-y-6">
+            <div>
+              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">STORE MANAGEMENT DASHBOARD</h1>
+              <p class="text-xs text-slate-400">Live analytics and product inventory.</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div class="bg-[#10121a] p-4 rounded-xl border border-[#232738]"><span class="text-[10px] font-mono text-slate-500 block uppercase">Total Revenue</span><span class="font-mono font-black text-2xl text-white">₹84,250</span></div>
+              <div class="bg-[#10121a] p-4 rounded-xl border border-[#232738]"><span class="text-[10px] font-mono text-slate-500 block uppercase">Paid Orders</span><span class="font-mono font-black text-2xl text-emerald-400">418</span></div>
+              <div class="bg-[#10121a] p-4 rounded-xl border border-[#232738]"><span class="text-[10px] font-mono text-slate-500 block uppercase">Supported Devices</span><span class="font-mono font-black text-2xl text-cyan-400">26</span></div>
+              <div class="bg-[#10121a] p-4 rounded-xl border border-[#232738]"><span class="text-[10px] font-mono text-slate-500 block uppercase">Active Products</span><span class="font-mono font-black text-2xl text-amber-400">${state.products.length}</span></div>
+            </div>
+            <div class="bg-[#10121a] border border-[#232738] rounded-xl overflow-hidden">
+              <div class="p-4 border-b border-[#232738] font-rajdhani font-bold text-white uppercase">Live Sensitivity Products</div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="bg-[#08090d] text-slate-400 border-b border-[#232738]">
+                    <tr><th class="p-3">Title</th><th class="p-3">Tier</th><th class="p-3">Price</th><th class="p-3">General</th><th class="p-3">Red Dot</th><th class="p-3">DPI</th><th class="p-3">Status</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#232738] text-slate-300">
+                    ${state.products.map(p => `
+                      <tr>
+                        <td class="p-3 font-bold text-white">${p.title}</td>
+                        <td class="p-3 text-red-400 uppercase">${p.tier}</td>
+                        <td class="p-3">₹${Math.round(p.price_inr / 100)}</td>
+                        <td class="p-3">${p.sensitivity_config.general}</td>
+                        <td class="p-3">${p.sensitivity_config.red_dot}</td>
+                        <td class="p-3 text-cyan-400">${p.sensitivity_config.dpi || 'N/A'}</td>
+                        <td class="p-3 text-emerald-400 font-bold">ACTIVE</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Cart Drawer HTML
+      const cartDrawerHtml = state.isCartOpen ? `
+        <div class="fixed inset-0 z-50 overflow-hidden">
+          <div onclick="state.isCartOpen=false; render();" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+          <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+            <div class="w-screen max-w-md bg-[#0c0e15] border-l border-[#232738] text-white flex flex-col justify-between shadow-2xl p-6">
+              <div class="flex items-center justify-between border-b border-[#232738] pb-4">
+                <h2 class="font-rajdhani font-bold text-xl uppercase">Your Sensitivity Cart (${state.cart.length})</h2>
+                <button onclick="state.isCartOpen=false; render();" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+              </div>
+              <div class="flex-1 overflow-y-auto py-4 space-y-3">
+                ${state.cart.length === 0 ? `<p class="text-center text-slate-500 py-12 text-sm font-rajdhani">Cart is empty.</p>` : state.cart.map(p => `
+                  <div class="p-3 rounded-lg bg-[#12141e] border border-[#232738] flex items-center justify-between">
+                    <div>
+                      <h4 class="font-rajdhani font-bold text-sm text-white">${p.title}</h4>
+                      <span class="text-xs font-mono text-red-400 font-bold">${formatPrice(p.price_inr, p.price_usd)}</span>
+                    </div>
+                    <button onclick="removeFromCart('${p.id}')" class="text-slate-500 hover:text-red-400 text-xs">Remove</button>
+                  </div>
+                `).join('')}
+              </div>
+              ${state.cart.length > 0 ? `
+                <div class="border-t border-[#232738] pt-4 space-y-3">
+                  <div class="flex justify-between font-mono font-bold text-base">
+                    <span>Total Due:</span>
+                    <span class="text-red-400">${formatPrice(cartTotal, Math.round(cartTotal / 50))}</span>
+                  </div>
+                  <button onclick="state.isCartOpen=false; setView('checkout');" class="btn-esports-primary w-full py-3 uppercase font-rajdhani text-sm">Proceed to Checkout</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      app.innerHTML = `
+        <!-- Top Navbar -->
+        <header class="sticky top-0 z-40 bg-[#08090d]/95 backdrop-blur-md border-b border-[#232738] h-16">
+          <div class="max-w-7xl mx-auto px-4 h-full flex items-center justify-between">
+            <div onclick="setView('home')" class="flex items-center gap-3 cursor-pointer">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center shadow-glow border border-red-500/50">
+                <span class="text-lg">🔥</span>
+              </div>
+              <div>
+                <span class="font-orbitron font-black text-xl tracking-wider text-white">SENSI<span class="text-red-500">STORE</span></span>
+                <span class="block text-[10px] text-slate-400 font-mono tracking-widest uppercase -mt-1">Esports Sensitivity</span>
+              </div>
+            </div>
+            <nav class="hidden md:flex items-center gap-2">
+              <button onclick="setView('home')" class="px-3 py-1.5 rounded-md text-sm font-semibold ${state.view === 'home' ? 'text-red-500 bg-red-500/10' : 'text-slate-300 hover:text-white'}">Home</button>
+              <button onclick="setView('products')" class="px-3 py-1.5 rounded-md text-sm font-semibold ${state.view === 'products' ? 'text-red-500 bg-red-500/10' : 'text-slate-300 hover:text-white'}">All Sensi</button>
+              <button onclick="setView('device-finder')" class="px-3 py-1.5 rounded-md text-sm font-semibold ${state.view === 'device-finder' ? 'text-red-500 bg-red-500/10' : 'text-slate-300 hover:text-white'}">Device Finder</button>
+              <button onclick="setView('account')" class="px-3 py-1.5 rounded-md text-sm font-semibold ${state.view === 'account' ? 'text-red-500 bg-red-500/10' : 'text-slate-300 hover:text-white'}">My Orders (${state.orders.length})</button>
+              <button onclick="setView('admin')" class="px-3 py-1.5 rounded-md text-xs font-semibold uppercase text-slate-400 hover:text-white ${state.view === 'admin' ? 'text-red-400 bg-red-500/10' : ''}">Admin</button>
+            </nav>
+            <div class="flex items-center gap-3">
+              <div class="flex items-center bg-[#10121a] border border-[#232738] rounded-lg p-0.5 text-xs font-mono font-bold">
+                <button onclick="setCurrency('INR')" class="px-2 py-1 rounded ${state.currency === 'INR' ? 'bg-red-600 text-white' : 'text-slate-400'}">₹ INR</button>
+                <button onclick="setCurrency('USD')" class="px-2 py-1 rounded ${state.currency === 'USD' ? 'bg-red-600 text-white' : 'text-slate-400'}">$ USD</button>
+              </div>
+              <button onclick="state.isCartOpen=true; render();" class="relative p-2.5 rounded-lg bg-[#10121a] border border-[#232738] hover:border-red-500/60 text-slate-200">
+                🛒
+                ${state.cart.length > 0 ? `<span class="absolute -top-1 -right-1 bg-red-600 text-white font-mono text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-glow">${state.cart.length}</span>` : ''}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Main Content View -->
+        <main class="max-w-7xl mx-auto px-4 py-8">
+          ${contentHtml}
+        </main>
+
+        <!-- Cart Drawer Component -->
+        ${cartDrawerHtml}
+
+        <!-- Footer -->
+        <footer class="bg-[#08090d] border-t border-[#232738] py-8 text-center text-xs text-slate-500 px-4 mt-12">
+          <p class="max-w-2xl mx-auto leading-relaxed">
+            <strong class="text-slate-400">Legal Disclaimer:</strong> Sensi Store is an independent third-party digital marketplace and is not officially affiliated with or endorsed by Garena or Free Fire. All sensitivity values and DPI benchmarks are user-experience calibrations.
+          </p>
+          <p class="mt-2 text-slate-600">© ${new Date().getFullYear()} Sensi Store. Built with Esports Precision.</p>
+        </footer>
+      `;
+
+      // Auto-mount Whop checkout or trigger verification
+      if (state.view === 'checkout') {
+        setTimeout(mountWhopCheckout, 50);
+      } else if (state.view === 'return' && state.returnParams.status === 'succeeded' && state.returnParams.order_id) {
+        setTimeout(() => pollOrderVerification(state.returnParams.order_id), 100);
+      }
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
