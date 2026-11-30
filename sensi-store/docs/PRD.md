@@ -14,8 +14,8 @@ Sensi Store is a digital marketplace dedicated to device-specific Free Fire sens
 The platform enables mobile gamers to:
 1. Select their exact mobile device model (Android & iOS).
 2. Compare Basic, Pro, and Premium sensitivity configurations.
-3. Securely purchase digital products (UPI, Cards, NetBanking, International Stripe/PayPal).
-4. Receive instant automated digital delivery via encrypted time-limited download links and customer dashboard.
+3. Securely purchase digital products through Whop checkout.
+4. Access paid purchases in the customer dashboard after verified payment; product downloads are not sent by email.
 5. Access past orders and download updates anytime.
 
 ---
@@ -33,7 +33,7 @@ The platform enables mobile gamers to:
 - **Backend**: Python + FastAPI (Async REST endpoints, Pydantic validation, OpenAPI/Swagger).
 - **Database**: PostgreSQL / SQLite (SQLAlchemy ORM, Alembic migrations).
 - **Authentication**: JWT with secure HTTP-only cookies, password hashing (Argon2 / PBKDF2).
-- **Payments**: Razorpay (India: UPI, NetBanking, Cards) + Stripe (International Cards). Webhook signature verification mandatory.
+- **Payments**: Whop checkout. Webhook signature verification mandatory.
 - **Digital Delivery**: Private file storage, single-use cryptographically signed download tokens with expiry and download counter limits.
 
 ---

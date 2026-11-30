@@ -35,7 +35,7 @@
 - [ ] Entitlement generator upon verified payment.
 - [ ] Time-limited, signed download token generator.
 - [ ] Sensitivity PDF/TXT digital asset generator and secure file server.
-- [ ] Order confirmation and download notification emails.
+- [ ] Show paid order access in the customer dashboard without product delivery emails.
 - [ ] Delivery retry mechanism and audit logging.
 - **Status:** PENDING
 

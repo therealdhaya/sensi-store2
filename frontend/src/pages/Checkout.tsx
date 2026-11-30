@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShieldCheck, Lock, ExternalLink, RefreshCw } from 'lucide-react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { Order } from '../types';
 
 declare global {
   interface Window {
@@ -32,131 +31,116 @@ interface WhopCheckoutHandle {
 export const WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW";
 
 interface CheckoutProps {
-  onOrderSuccess: (order: Order) => void;
   onCancel: () => void;
 }
 
-export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) => {
-  const { items, subtotal, discount, finalTotal, formatPrice } = useCart();
-  const [email, setEmail] = useState('gamer@sensistore.com');
-  const [name, setName] = useState('Raistar Player');
-  const [phoneModel, setPhoneModel] = useState('Galaxy S24 Ultra / iPhone 15 Pro');
+export const Checkout: React.FC<CheckoutProps> = ({ onCancel }) => {
+  const { items, formatPrice } = useCart();
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [phoneModel, setPhoneModel] = useState('');
   const [orderId, setOrderId] = useState<string>('');
-  const [planId, setPlanId] = useState<string>('');
-  const [isLoadingSdk, setIsLoadingSdk] = useState(true);
+  const [isLoadingSdk, setIsLoadingSdk] = useState(false);
+  const [isCheckoutReady, setIsCheckoutReady] = useState(false);
   const [mountError, setMountError] = useState<string | null>(null);
   const checkoutContainerRef = useRef<HTMLDivElement>(null);
   const checkoutHandleRef = useRef<WhopCheckoutHandle | null>(null);
 
-  // Initialize order on server and mount Whop Embedded Checkout
   useEffect(() => {
-    let isMounted = true;
-
-    async function initCheckout() {
-      setIsLoadingSdk(true);
-      setMountError(null);
-      checkoutHandleRef.current?.destroy();
-      checkoutHandleRef.current = null;
-
-      try {
-        // 1. Create pending order on server to obtain order_id for metadata
-        const res = await fetch('/api/v1/orders/initiate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email,
-            name,
-            device: phoneModel,
-          })
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Could not create your order.');
-        }
-        if (!data.order_id || !data.plan_id) {
-          throw new Error('Checkout is not fully configured for this product.');
-        }
-        const generatedOrderId = data.order_id;
-        const configuredPlanId = data.plan_id;
-
-        if (!isMounted) return;
-        setOrderId(generatedOrderId);
-        setPlanId(configuredPlanId);
-
-        // 2. Ensure Whop Elements SDK script is loaded
-        if (!window.WhopElements) {
-          const scriptId = 'whop-elements-sdk-script';
-          if (!document.getElementById(scriptId)) {
-            const script = document.createElement('script');
-            script.id = scriptId;
-            script.src = 'https://cdn.whop.com/elements/amber/elements.js';
-            script.setAttribute('data-whop-elements', '');
-            script.async = true;
-            document.head.appendChild(script);
-            await new Promise(resolve => {
-              script.onload = resolve;
-              script.onerror = resolve;
-            });
-          }
-        }
-
-        // Wait brief tick for window.WhopElements initialization
-        let attempts = 0;
-        while (!window.WhopElements && attempts < 20) {
-          await new Promise(r => setTimeout(r, 100));
-          attempts++;
-        }
-
-        if (!window.WhopElements) {
-          throw new Error('Whop Elements SDK failed to initialize from CDN');
-        }
-
-        if (!isMounted || !checkoutContainerRef.current) return;
-        checkoutContainerRef.current.innerHTML = '';
-
-        // 3. Mount Whop Checkout Element
-        // The server selects the plan; its configured price is authoritative.
-        const returnUrl = `${window.location.origin}/checkout/return?order_id=${encodeURIComponent(generatedOrderId)}`;
-        const whop = window.WhopElements();
-        const checkoutHandle = whop.checkout.create({
-          plan: configuredPlanId,
-          metadata: {
-            order_id: generatedOrderId,
-            account_id: WHOP_BIZ_ACCOUNT_ID
-          },
-          returnUrl,
-          onLoadingChange: loading => {
-            if (isMounted) setIsLoadingSdk(loading);
-          },
-          onError: error => {
-            if (isMounted) {
-              setMountError(error.message || 'Whop Checkout could not be loaded.');
-              setIsLoadingSdk(false);
-            }
-          },
-        });
-
-        checkoutHandleRef.current = checkoutHandle;
-        checkoutHandle.create('checkout').mount(checkoutContainerRef.current);
-        setIsLoadingSdk(false);
-      } catch (err: unknown) {
-        if (isMounted) {
-          console.error('[Whop React Checkout]', err);
-          setMountError(err instanceof Error ? err.message : 'Failed to initialize Whop Checkout');
-          setIsLoadingSdk(false);
-        }
-      }
-    }
-
-    initCheckout();
-
     return () => {
-      isMounted = false;
       checkoutHandleRef.current?.destroy();
       checkoutHandleRef.current = null;
     };
-  }, [email, phoneModel]);
+  }, []);
+
+  const startCheckout = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsLoadingSdk(true);
+    setMountError(null);
+    checkoutHandleRef.current?.destroy();
+    checkoutHandleRef.current = null;
+
+    try {
+      const response = await fetch('/api/v1/orders/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), name: name.trim(), device: phoneModel.trim() }),
+      });
+      const order = await response.json();
+      if (!response.ok) {
+        throw new Error(order.detail || order.error || 'Could not create your order.');
+      }
+      if (!order.order_id || !order.plan_id) {
+        throw new Error('Checkout is not fully configured for this product.');
+      }
+      setOrderId(order.order_id);
+
+      if (!window.WhopElements) {
+        const scriptId = 'whop-elements-sdk-script';
+        let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+        const shouldAppendScript = !script;
+        if (!script) {
+          script = document.createElement('script');
+          script.id = scriptId;
+          script.src = 'https://cdn.whop.com/elements/amber/elements.js';
+          script.setAttribute('data-whop-elements', '');
+          script.async = true;
+        }
+        await new Promise<void>((resolve, reject) => {
+          if (window.WhopElements) {
+            resolve();
+          } else {
+            let attempts = 0;
+            const interval = window.setInterval(() => {
+              if (window.WhopElements) {
+                window.clearInterval(interval);
+                window.clearTimeout(timeout);
+                resolve();
+              } else if (++attempts >= 100) {
+                window.clearInterval(interval);
+                reject(new Error('Whop checkout could not load.'));
+              }
+            }, 100);
+            const timeout = window.setTimeout(() => {
+              window.clearInterval(interval);
+              reject(new Error('Whop checkout could not load.'));
+            }, 10000);
+            script?.addEventListener('error', () => {
+              window.clearInterval(interval);
+              window.clearTimeout(timeout);
+              reject(new Error('Whop checkout could not load.'));
+            }, { once: true });
+            if (shouldAppendScript) document.head.appendChild(script as HTMLScriptElement);
+          }
+        });
+      }
+
+      if (!window.WhopElements || !checkoutContainerRef.current) {
+        throw new Error('Whop checkout could not be initialized.');
+      }
+      checkoutContainerRef.current.innerHTML = '';
+
+      const returnUrl = `${window.location.origin}/checkout/return?order_id=${encodeURIComponent(order.order_id)}`;
+      const checkoutHandle = window.WhopElements().checkout.create({
+        plan: order.plan_id,
+        metadata: { order_id: order.order_id, account_id: WHOP_BIZ_ACCOUNT_ID },
+        returnUrl,
+        onLoadingChange: setIsLoadingSdk,
+        onError: error => {
+          setMountError(error.message || 'Whop checkout could not be loaded.');
+          setIsLoadingSdk(false);
+        },
+      });
+      checkoutHandleRef.current = checkoutHandle;
+      checkoutHandle.create('checkout').mount(checkoutContainerRef.current);
+      setIsCheckoutReady(true);
+    } catch (checkoutError) {
+      console.error('[Whop React Checkout]', checkoutError);
+      setMountError(checkoutError instanceof Error ? checkoutError.message : 'Failed to initialize Whop checkout.');
+    } finally {
+      setIsLoadingSdk(false);
+    }
+  };
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -172,7 +156,7 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Column: Customer details & Order summary */}
-        <div className="lg:col-span-5 space-y-6">
+        <form onSubmit={startCheckout} className="lg:col-span-5 space-y-6">
           <div className="bg-[#10121a] border border-[#232738] rounded-xl p-6 space-y-4">
             <h3 className="font-rajdhani font-bold text-lg text-white uppercase flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-red-600 text-white font-mono text-xs flex items-center justify-center">1</span>
@@ -182,16 +166,20 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-mono text-slate-300 uppercase mb-1">
-                  Email (Digital Delivery) *
+                  Email for checkout *
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
+                  disabled={isLoadingSdk || isCheckoutReady}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="gamer@example.com"
-                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter"
+                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter disabled:opacity-60"
                 />
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                  Use this same email for your Google account and Whop checkout. Your purchase appears in My Orders; we do not email product downloads.
+                </p>
               </div>
 
               <div>
@@ -201,9 +189,10 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
                 <input
                   type="text"
                   value={name}
+                  disabled={isLoadingSdk || isCheckoutReady}
                   onChange={e => setName(e.target.value)}
                   placeholder="e.g. Raistar"
-                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter"
+                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter disabled:opacity-60"
                 />
               </div>
 
@@ -214,9 +203,10 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
                 <input
                   type="text"
                   value={phoneModel}
+                  disabled={isLoadingSdk || isCheckoutReady}
                   onChange={e => setPhoneModel(e.target.value)}
                   placeholder="e.g. Galaxy S24 Ultra, iPhone 15 Pro"
-                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter"
+                  className="w-full bg-[#08090d] border border-[#232738] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter disabled:opacity-60"
                 />
               </div>
             </div>
@@ -253,7 +243,7 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
               </div>
               <div className="flex justify-between">
                 <span>Order Ref</span>
-                <span className="text-red-400 font-mono">{orderId || 'Generating...'}</span>
+                <span className="text-red-400 font-mono">{orderId || 'Not created yet'}</span>
               </div>
               <div className="flex justify-between text-base font-bold text-white pt-2 border-t border-slate-800">
                 <span>Price</span>
@@ -268,8 +258,16 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
               </div>
               <p>Entitlements are unlocked exclusively via verified server webhook signatures.</p>
             </div>
+
+            <button
+              type="submit"
+              disabled={isLoadingSdk || isCheckoutReady || items.length === 0}
+              className="btn-esports-primary min-h-11 w-full justify-center disabled:opacity-50"
+            >
+              {isLoadingSdk ? 'Preparing secure checkout…' : isCheckoutReady ? 'Checkout ready' : 'Continue to payment'}
+            </button>
           </div>
-        </div>
+        </form>
 
         {/* Right Column: Whop Embedded Checkout Element */}
         <div className="lg:col-span-7 space-y-4">
@@ -286,7 +284,18 @@ export const Checkout: React.FC<CheckoutProps> = ({ onOrderSuccess, onCancel }) 
 
             {/* Whop Elements mounting target */}
             <div className="min-h-[460px] bg-[#08090d] rounded-xl border border-[#232738] p-4 relative">
-              <div ref={checkoutContainerRef} className="min-h-[420px]" />
+              <div
+                ref={checkoutContainerRef}
+                className={isCheckoutReady ? 'min-h-[420px]' : 'hidden'}
+              />
+              {!isCheckoutReady && !isLoadingSdk && !mountError && (
+                <div className="min-h-[420px] flex flex-col items-center justify-center p-8 text-center space-y-3">
+                  <ShieldCheck className="w-10 h-10 text-emerald-400" />
+                  <p className="font-rajdhani text-sm text-slate-300 uppercase tracking-wider">
+                    Enter your checkout details, then continue to payment.
+                  </p>
+                </div>
+              )}
               {isLoadingSdk && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center space-y-3">
                   <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>

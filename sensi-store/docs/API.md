@@ -83,27 +83,40 @@ Retrieve all published sensitivity packages.
 
 ## 3. Orders & Payment Webhooks API
 
-### `POST /orders`
-Create an order and initiate payment session.
+### `POST /orders/initiate`
+Create a pending, server-priced order and initiate the Whop checkout session.
 - **Request Body**:
 ```json
 {
   "email": "gamer@example.com",
   "name": "Alex",
-  "device": "Samsung Galaxy S24 Ultra",
-  "currency": "INR",
-  "items": [
-    {
-      "product_id": "prod_12345",
-      "price": 9900,
-      "title": "Samsung Galaxy S Series - Pro Headshot Sensi"
-    }
-  ]
+  "device": "Samsung Galaxy S24 Ultra"
 }
 ```
 
-### `POST /webhooks/razorpay` (Critical Payment Security)
-Razorpay payment confirmation webhook.
-- Verifies `X-Razorpay-Signature` using `HMAC-SHA256` secret.
-- Idempotently marks order as `PAID`.
-- Triggers instant digital entitlement generation.
+### `POST /webhooks/whop` (Critical Payment Security)
+Whop payment confirmation webhook.
+- Verifies the Standard Webhooks signature and timestamp.
+- Idempotently marks the order as `PAID`.
+- Activates digital entitlements only after verified payment.
+
+## 4. Google Sign-In & My Orders
+
+### `POST /auth/google`
+Verifies a Google Identity Services ID token. The Google OAuth client ID is public configuration; never put the OAuth client secret in frontend code.
+- **Request Body**: `{ "id_token": "<Google ID token>" }`
+- **Response `200 OK`**: verified Google profile (`email`, `name`, and `google_sub`).
+- Sets a short-lived, `HttpOnly`, `SameSite=Lax` session cookie. The ID token is not saved in browser storage.
+
+### `GET /account/orders`
+Returns orders associated with the verified Google account email.
+- **Authentication**: Google session cookie (or a verified Google ID token as a bearer token).
+- Includes entitlements only for paid orders.
+- Orders are displayed in My Orders; product downloads are not emailed.
+- Use the same email for checkout and Google sign-in to match an order.
+
+### `GET /orders/{order_id}`
+Returns only the payment status and public order reference for checkout status polling. Customer information and entitlements are available only from the authenticated account endpoint.
+
+### `POST /auth/logout`
+Clears the Google session cookie.

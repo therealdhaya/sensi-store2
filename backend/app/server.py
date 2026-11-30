@@ -5,6 +5,7 @@ Supports Whop Embedded Checkout, webhook signature verification (Standard Webhoo
 and idempotent digital entitlement fulfillment.
 """
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from http.cookies import SimpleCookie, CookieError
 import sqlite3
 import json
 import urllib.parse
@@ -15,8 +16,21 @@ import hmac
 import hashlib
 import time
 import mimetypes
-import urllib.request
-import urllib.error
+
+if __package__:
+    from .auth import (
+        GoogleAuthError,
+        google_user_from_session,
+        normalize_customer_email,
+        verify_google_id_token,
+    )
+else:
+    from auth import (
+        GoogleAuthError,
+        google_user_from_session,
+        normalize_customer_email,
+        verify_google_id_token,
+    )
 
 FRONTEND_DIST_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
@@ -211,12 +225,14 @@ def verify_whop_webhook(raw_body: bytes, headers: dict, secret: str) -> bool:
 class SensiStoreHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def _set_headers(self, status=200, content_type="application/json"):
+    def _set_headers(self, status=200, content_type="application/json", set_cookie=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, webhook-id, webhook-timestamp, webhook-signature")
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
         self.send_header("Connection", "close")
         self.end_headers()
 
@@ -227,6 +243,26 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
         conn = sqlite3.connect(DB_PATH, timeout=10.0)
         conn.row_factory = sqlite3.Row
         return conn
+
+    def google_user_or_respond(self):
+        session_token = ""
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            pass
+        if cookie.get("sensi_google_session"):
+            session_token = cookie["sensi_google_session"].value
+        try:
+            return google_user_from_session(
+                self.headers.get("Authorization", ""),
+                session_token,
+                GOOGLE_CLIENT_ID,
+            )
+        except GoogleAuthError as error:
+            self._set_headers(error.status_code, "application/json")
+            self.wfile.write(json.dumps({"error": error.detail}).encode())
+            return None
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -253,9 +289,57 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
 
         # API Endpoints
         if path.startswith("/api/v1/"):
+            customer = None
+            if path == "/api/v1/account/orders":
+                customer = self.google_user_or_respond()
+                if customer is None:
+                    return
+
             conn = self.get_db()
             cursor = conn.cursor()
             try:
+                # Verified Google identities can only read orders for their email.
+                if path == "/api/v1/account/orders":
+                    orders = cursor.execute(
+                        """
+                        SELECT id, order_number, customer_email, customer_name,
+                               selected_device, currency, total_amount, status, created_at
+                        FROM orders
+                        WHERE LOWER(customer_email) = LOWER(?)
+                        ORDER BY created_at DESC
+                        """,
+                        (customer["email"],),
+                    ).fetchall()
+                    results = []
+                    for order in orders:
+                        item = dict(order)
+                        item["entitlements"] = []
+                        if item["status"] == "paid":
+                            entitlements = cursor.execute(
+                                """
+                                SELECT e.id, e.download_token, p.title AS product_title
+                                FROM entitlements e
+                                JOIN products p ON p.id = e.product_id
+                                WHERE e.order_id = ? AND e.is_active = 'active'
+                                """,
+                                (item["id"],),
+                            ).fetchall()
+                            item["entitlements"] = [
+                                dict(entitlement) for entitlement in entitlements
+                            ]
+                        results.append(item)
+
+                    self._set_headers(200, "application/json")
+                    self.wfile.write(json.dumps({
+                        "profile": {
+                            "name": customer["name"],
+                            "email": customer["email"],
+                            "picture": customer["picture"],
+                        },
+                        "orders": results,
+                    }).encode())
+                    return
+
                 # 1. Devices List
                 if path == "/api/v1/devices":
                     sql = "SELECT id, brand, model, os, screen_hz, generation FROM devices WHERE 1=1"
@@ -349,8 +433,11 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                 elif path.startswith("/api/v1/orders/"):
                     order_id = path.replace("/api/v1/orders/", "").strip("/")
                     order_row = cursor.execute(
-                        "SELECT id, order_number, customer_email, customer_name, selected_device, currency, total_amount, status, payment_provider, payment_reference, created_at FROM orders WHERE id = ? OR order_number = ?", 
-                        (order_id, order_id)
+                        """
+                        SELECT id, order_number, status, created_at
+                        FROM orders WHERE id = ? OR order_number = ?
+                        """,
+                        (order_id, order_id),
                     ).fetchone()
 
                     if not order_row:
@@ -359,16 +446,6 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                         return
 
                     res = dict(order_row)
-                    # Include digital entitlements ONLY if status is 'paid' (Security Guardrail)
-                    if res["status"] == "paid":
-                        ent_rows = cursor.execute(
-                            "SELECT id, product_id, download_token, downloads_count, max_downloads, is_active FROM entitlements WHERE order_id = ?", 
-                            (res["id"],)
-                        ).fetchall()
-                        res["entitlements"] = [dict(e) for e in ent_rows]
-                    else:
-                        res["entitlements"] = []
-
                     self._set_headers(200, "application/json")
                     self.wfile.write(json.dumps(res).encode())
                     return
@@ -418,57 +495,42 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
 
         if path == "/api/v1/auth/google":
             id_token = payload.get("id_token")
-            if not id_token or not GOOGLE_CLIENT_ID:
-                self._set_headers(400 if not id_token else 503, "application/json")
-                self.wfile.write(json.dumps({
-                    "error": "Google ID token is required" if not id_token else "Google sign-in is not configured"
-                }).encode())
-                return
-
-            token_url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({
-                "id_token": id_token,
-            })
             try:
-                request = urllib.request.Request(token_url, headers={"Accept": "application/json"})
-                with urllib.request.urlopen(request, timeout=5) as response:
-                    claims = json.loads(response.read().decode("utf-8"))
-            except urllib.error.HTTPError as error:
-                status = 401 if error.code in (400, 401) else 503
-                self._set_headers(status, "application/json")
-                self.wfile.write(json.dumps({"error": "Google sign-in token could not be verified"}).encode())
-                return
-            except (urllib.error.URLError, TimeoutError):
-                self._set_headers(503, "application/json")
-                self.wfile.write(json.dumps({"error": "Google sign-in is temporarily unavailable"}).encode())
-                return
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self._set_headers(503, "application/json")
-                self.wfile.write(json.dumps({"error": "Google returned an invalid token response"}).encode())
+                customer = verify_google_id_token(id_token or "", GOOGLE_CLIENT_ID)
+            except GoogleAuthError as error:
+                self._set_headers(error.status_code, "application/json")
+                self.wfile.write(json.dumps({"error": error.detail}).encode())
                 return
 
-            try:
-                token_expiry = int(claims.get("exp", "0"))
-            except (TypeError, ValueError):
-                token_expiry = 0
-            if (
-                claims.get("aud") != GOOGLE_CLIENT_ID
-                or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
-                or claims.get("email_verified") not in (True, "true")
-                or not claims.get("sub")
-                or not claims.get("email")
-                or token_expiry <= int(time.time())
-            ):
-                self._set_headers(401, "application/json")
-                self.wfile.write(json.dumps({"error": "Google sign-in token is invalid or expired"}).encode())
-                return
+            forwarded_protocol = (
+                self.headers.get("X-Forwarded-Proto", "")
+                .split(",")[0]
+                .strip()
+                .lower()
+            )
+            secure_cookie = "; Secure" if forwarded_protocol == "https" else ""
+            cookie = (
+                f"sensi_google_session={id_token}; HttpOnly; SameSite=Lax; "
+                f"Path=/; Max-Age=3600{secure_cookie}"
+            )
+            self._set_headers(200, "application/json", set_cookie=cookie)
+            self.wfile.write(json.dumps(customer).encode())
+            return
 
-            self._set_headers(200, "application/json")
-            self.wfile.write(json.dumps({
-                "google_sub": claims["sub"],
-                "email": claims["email"],
-                "name": claims.get("name") or claims["email"],
-                "picture": claims.get("picture"),
-            }).encode())
+        elif path == "/api/v1/auth/logout":
+            forwarded_protocol = (
+                self.headers.get("X-Forwarded-Proto", "")
+                .split(",")[0]
+                .strip()
+                .lower()
+            )
+            secure_cookie = "; Secure" if forwarded_protocol == "https" else ""
+            cookie = (
+                "sensi_google_session=; HttpOnly; SameSite=Lax; "
+                f"Path=/; Max-Age=0{secure_cookie}"
+            )
+            self._set_headers(200, "application/json", set_cookie=cookie)
+            self.wfile.write(json.dumps({"signed_out": True}).encode())
             return
 
         # Create a server-priced pending order for the only published bundle.
@@ -485,7 +547,12 @@ class SensiStoreHandler(BaseHTTPRequestHandler):
                     self.wfile.write(json.dumps({"error": "The $100 product is not configured"}).encode())
                     return
 
-                email = payload.get("email", "customer@sensistore.com")
+                try:
+                    email = normalize_customer_email(payload.get("email"))
+                except ValueError as error:
+                    self._set_headers(400, "application/json")
+                    self.wfile.write(json.dumps({"error": str(error)}).encode())
+                    return
                 name = payload.get("name", "Gamer")
                 device = payload.get("device", "Universal Device")
 

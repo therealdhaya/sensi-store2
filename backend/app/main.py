@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import sqlite3
@@ -11,13 +11,17 @@ import hashlib
 import base64
 import time
 import json
-import urllib.request
-import urllib.parse
-import urllib.error
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from backend.app.api.v1.devices import router as devices_router
 from backend.app.api.v1.products import router as products_router
 from backend.app.database.connection import get_db
+from backend.app.auth import (
+    GoogleAuthError,
+    google_user_from_session,
+    normalize_customer_email,
+    verify_google_id_token,
+)
 from backend.app.models.product import Product
 from backend.app.models.order import Order, Entitlement
 
@@ -156,50 +160,121 @@ def healthz():
 async def google_auth(request: Request):
     payload = await request.json()
     id_token = payload.get("id_token", "")
-    if not GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
-    if not id_token:
-        raise HTTPException(status_code=400, detail="Google ID token is required")
-
     try:
-        url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"id_token": id_token})
-        with urllib.request.urlopen(url, timeout=5) as response:
-            claims = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        status_code = 401 if exc.code in (400, 401) else 503
-        detail = "Google sign-in token is invalid" if status_code == 401 else "Google sign-in is temporarily unavailable"
-        raise HTTPException(status_code=status_code, detail=detail) from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise HTTPException(status_code=503, detail="Google sign-in is temporarily unavailable") from exc
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="Google returned an invalid token response") from exc
+        customer = verify_google_id_token(id_token, GOOGLE_CLIENT_ID)
+    except GoogleAuthError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    response = JSONResponse(customer)
+    forwarded_protocol = (
+        request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    )
+    response.set_cookie(
+        "sensi_google_session",
+        id_token,
+        httponly=True,
+        secure=request.url.scheme == "https" or forwarded_protocol == "https",
+        samesite="lax",
+        max_age=3600,
+        path="/",
+    )
+    return response
 
+
+@app.post("/api/v1/auth/logout")
+def google_logout(request: Request):
+    forwarded_protocol = (
+        request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    )
+    response = JSONResponse({"signed_out": True})
+    response.delete_cookie(
+        "sensi_google_session",
+        httponly=True,
+        secure=request.url.scheme == "https" or forwarded_protocol == "https",
+        samesite="lax",
+        path="/",
+    )
+    return response
+
+
+@app.get("/api/v1/account/orders")
+def account_orders(request: Request, db: Session = Depends(get_db)):
     try:
-        token_expiry = int(claims.get("exp", "0"))
-    except (TypeError, ValueError):
-        token_expiry = 0
+        customer = google_user_from_session(
+            request.headers.get("Authorization", ""),
+            request.cookies.get("sensi_google_session", ""),
+            GOOGLE_CLIENT_ID,
+        )
+    except GoogleAuthError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
-    if (
-        claims.get("aud") != GOOGLE_CLIENT_ID
-        or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
-        or claims.get("email_verified") not in (True, "true")
-        or not claims.get("sub")
-        or not claims.get("email")
-        or token_expiry <= int(time.time())
-    ):
-        raise HTTPException(status_code=401, detail="Google sign-in token is invalid")
+    orders = (
+        db.query(Order)
+        .filter(func.lower(Order.customer_email) == customer["email"].lower())
+        .order_by(Order.created_at.desc())
+        .all()
+    )
+    results = []
+    for order in orders:
+        entitlements = []
+        if order.status == "paid":
+            for entitlement in order.entitlements:
+                if entitlement.is_active != "active":
+                    continue
+                product_title = db.query(Product.title).filter(
+                    Product.id == entitlement.product_id
+                ).scalar()
+                entitlements.append({
+                    "id": entitlement.id,
+                    "download_token": entitlement.download_token,
+                    "product_title": product_title or "Sensitivity Package",
+                })
+
+        results.append({
+            "id": order.id,
+            "order_number": order.order_number,
+            "customer_email": order.customer_email,
+            "customer_name": order.customer_name,
+            "selected_device": order.selected_device,
+            "currency": order.currency,
+            "total_amount": order.total_amount,
+            "status": order.status,
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+            "entitlements": entitlements,
+        })
 
     return {
-        "google_sub": claims["sub"],
-        "email": claims["email"],
-        "name": claims.get("name") or claims["email"],
-        "picture": claims.get("picture"),
+        "profile": {
+            "name": customer["name"],
+            "email": customer["email"],
+            "picture": customer["picture"],
+        },
+        "orders": results,
+    }
+
+
+@app.get("/api/v1/orders/{order_id}")
+def order_payment_status(order_id: str, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(
+        (Order.id == order_id) | (Order.order_number == order_id)
+    ).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return {
+        "id": order.id,
+        "order_number": order.order_number,
+        "status": order.status,
+        "created_at": order.created_at.isoformat() if order.created_at else None,
     }
 
 
 @app.post("/api/v1/orders/initiate")
 async def initiate_order(request: Request, db: Session = Depends(get_db)):
     payload = await request.json()
+    try:
+        customer_email = normalize_customer_email(payload.get("email"))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
     product = db.query(Product).filter(
         Product.slug == "complete-free-fire-sensi-bundle",
         Product.is_published == True,
@@ -209,7 +284,7 @@ async def initiate_order(request: Request, db: Session = Depends(get_db)):
 
     order = Order(
         order_number=f"SENSI-{uuid.uuid4().hex[:10].upper()}",
-        customer_email=payload.get("email", "customer@sensistore.com"),
+        customer_email=customer_email,
         customer_name=payload.get("name", "Gamer"),
         selected_device=payload.get("device", "Universal"),
         currency="USD",
@@ -223,7 +298,7 @@ async def initiate_order(request: Request, db: Session = Depends(get_db)):
     entitlement = Entitlement(
         order_id=order.id,
         product_id=product.id,
-        customer_email=order.customer_email,
+        customer_email=customer_email,
         download_token=f"pending_{uuid.uuid4().hex}",
         max_downloads=10,
         is_active="pending",

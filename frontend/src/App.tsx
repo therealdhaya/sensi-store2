@@ -12,7 +12,7 @@ import { Checkout } from './pages/Checkout';
 import { Account } from './pages/Account';
 import { Admin } from './pages/Admin';
 import { DeviceFinder } from './components/DeviceFinder';
-import { Product, Order } from './types';
+import { Product } from './types';
 
 // Fallback initial products matching backend seed data
 const initialProducts: Product[] = [{
@@ -50,7 +50,9 @@ const initialProducts: Product[] = [{
 }];
 
 export function App() {
-  const [currentView, setCurrentView] = useState<'home' | 'products' | 'product-detail' | 'device-finder' | 'checkout' | 'account' | 'admin'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'products' | 'product-detail' | 'device-finder' | 'checkout' | 'account' | 'admin'>(
+    () => window.location.pathname.startsWith('/checkout/return') ? 'account' : 'home',
+  );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [products, setProducts] = useState<Product[]>(initialProducts);
 
@@ -71,11 +73,6 @@ export function App() {
   const handleViewProduct = (product: Product) => {
     setSelectedProduct(product);
     setCurrentView('product-detail');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleOrderSuccess = (order: Order) => {
-    setCurrentView('account');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -130,7 +127,6 @@ export function App() {
 
             {currentView === 'checkout' && (
               <Checkout 
-                onOrderSuccess={handleOrderSuccess}
                 onCancel={() => setCurrentView('home')}
               />
             )}

@@ -16,6 +16,7 @@
   
   <!-- Whop Elements SDK for Embedded Checkout -->
   <script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -120,6 +121,7 @@
     // Set your Whop Plan ID below (e.g. "plan_xxxxxxxxxxxxx")
     // =========================================================================
     const WHOP_BIZ_ACCOUNT_ID = "biz_VGWhzRgrcA4avW";
+    const GOOGLE_CLIENT_ID = "519873744652-v50qii36tf9luq5u21ch97tvf4lt03jc.apps.googleusercontent.com";
 
     // Detect return redirect from Whop or direct route
     const urlParams = new URLSearchParams(window.location.search);
@@ -142,7 +144,12 @@
       selectedModel: 'All',
       selectedTier: 'all',
       searchTerm: '',
-      orders: JSON.parse(localStorage.getItem('sensi_customer_orders') || '[]'),
+      orders: [],
+      googleProfile: null,
+      googleInitialized: false,
+      accountChecked: false,
+      accountError: '',
+      accountLoading: false,
       products: [{
         id: 'bundle-all-sensis',
         title: 'Complete Free Fire Sensi Bundle',
@@ -166,6 +173,143 @@
       state.view = newView;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       render();
+    }
+
+    function escapeHtml(value) {
+      return String(value || '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
+    async function signInWithGoogle(response) {
+      state.accountLoading = true;
+      state.accountError = '';
+      render();
+      try {
+        const authResponse = await fetch('/api/v1/auth/google', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id_token: response.credential })
+        });
+        const authProfile = await authResponse.json();
+        if (!authResponse.ok) {
+          throw new Error(authProfile.detail || authProfile.error || 'Google sign-in could not be verified.');
+        }
+
+        const ordersResponse = await fetch('/api/v1/account/orders', {
+          credentials: 'same-origin'
+        });
+        const account = await ordersResponse.json();
+        if (!ordersResponse.ok) {
+          throw new Error(account.detail || account.error || 'Your orders could not be loaded.');
+        }
+
+        state.googleProfile = account.profile || authProfile;
+        state.orders = account.orders || [];
+        state.accountChecked = true;
+      } catch (error) {
+        state.googleProfile = null;
+        state.orders = [];
+        state.accountError = error instanceof Error ? error.message : 'Google sign-in failed.';
+        state.accountChecked = true;
+      } finally {
+        state.accountLoading = false;
+        render();
+      }
+    }
+
+    function renderGoogleSignInButton(attempt = 0) {
+      if (state.view !== 'account' || state.googleProfile) return;
+      const target = document.getElementById('google-signin-button');
+      const googleId = window.google?.accounts?.id;
+      if (!target || !googleId) {
+        if (attempt < 50) setTimeout(() => renderGoogleSignInButton(attempt + 1), 100);
+        else {
+          state.accountError = 'Google sign-in could not load. Refresh the page and try again.';
+          if (target) {
+            target.textContent = state.accountError;
+            target.className = 'text-sm text-red-300';
+          }
+        }
+        return;
+      }
+
+      if (!state.googleInitialized) {
+        googleId.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: signInWithGoogle
+        });
+        state.googleInitialized = true;
+      }
+      target.replaceChildren();
+      googleId.renderButton(target, { theme: 'filled_black', size: 'large', shape: 'pill' });
+    }
+
+    function signOutGoogle() {
+      window.google?.accounts?.id?.disableAutoSelect();
+      fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' })
+        .then(response => {
+          if (!response.ok) throw new Error('Could not sign out. Please try again.');
+          state.googleProfile = null;
+          state.orders = [];
+          state.accountError = '';
+          render();
+        })
+        .catch(error => {
+          state.accountError = error instanceof Error ? error.message : 'Could not sign out.';
+          render();
+        });
+    }
+
+    async function restoreGoogleSession() {
+      if (state.accountChecked || state.accountLoading) return;
+      state.accountLoading = true;
+      render();
+      try {
+        const response = await fetch('/api/v1/account/orders', { credentials: 'same-origin' });
+        if (response.status !== 401) {
+          const account = await response.json();
+          if (!response.ok) {
+            throw new Error(account.detail || account.error || 'Your orders could not be loaded.');
+          }
+          state.googleProfile = account.profile;
+          state.orders = account.orders || [];
+        }
+      } catch (error) {
+        state.accountError = error instanceof Error ? error.message : 'Your account could not be loaded.';
+      } finally {
+        state.accountChecked = true;
+        state.accountLoading = false;
+        render();
+      }
+    }
+
+    async function refreshGoogleOrders() {
+      if (!state.googleProfile) return;
+      state.accountLoading = true;
+      state.accountError = '';
+      render();
+      try {
+        const response = await fetch('/api/v1/account/orders', {
+          credentials: 'same-origin'
+        });
+        const account = await response.json();
+        if (!response.ok) {
+          throw new Error(account.detail || account.error || 'Your orders could not be refreshed.');
+        }
+        state.googleProfile = account.profile;
+        state.orders = account.orders || [];
+      } catch (error) {
+        state.accountError = error instanceof Error ? error.message : 'Your orders could not be refreshed.';
+      } finally {
+        state.accountLoading = false;
+        render();
+      }
     }
 
     function addToCart(p) {
@@ -226,6 +370,18 @@ Thank you for training with Sensi Store!`;
       const container = document.getElementById('whop-checkout-container');
       if (!container) return;
 
+      const emailInput = document.getElementById('checkout-email');
+      const startButton = document.getElementById('checkout-start-button');
+      if (!emailInput || !emailInput.checkValidity()) {
+        emailInput?.reportValidity();
+        return;
+      }
+      if (startButton?.disabled) return;
+      if (startButton) {
+        startButton.disabled = true;
+        startButton.textContent = 'Preparing secure checkout...';
+      }
+
       container.innerHTML = `
         <div class="flex flex-col items-center justify-center p-8 text-center space-y-3">
           <div class="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
@@ -233,13 +389,12 @@ Thank you for training with Sensi Store!`;
         </div>
       `;
 
-      const emailInput = document.getElementById('checkout-email');
       const nameInput = document.getElementById('checkout-name');
       const deviceInput = document.getElementById('checkout-device');
 
-      const email = emailInput ? emailInput.value : 'gamer@sensistore.com';
-      const name = nameInput ? nameInput.value : 'Champion Gamer';
-      const device = deviceInput ? deviceInput.value : 'Universal Mobile';
+      const email = emailInput.value.trim();
+      const name = nameInput ? nameInput.value.trim() : '';
+      const device = deviceInput ? deviceInput.value.trim() : '';
 
       try {
         // 1. Initiate order on backend to get persistent order_id for webhook matching
@@ -267,14 +422,18 @@ Thank you for training with Sensi Store!`;
         const returnUrl = `${window.location.origin}/checkout/return?order_id=${encodeURIComponent(orderId)}`;
 
         // 3. Ensure Whop Elements SDK is ready
-        if (typeof window.WhopElements !== 'function') {
+        let attempts = 0;
+        while (typeof window.WhopElements !== 'function' && attempts < 50) {
           container.innerHTML = `
             <div class="p-6 text-center space-y-2">
               <p class="text-xs font-mono text-amber-400">Loading Whop Checkout SDK...</p>
             </div>
           `;
-          setTimeout(mountWhopCheckout, 1000);
-          return;
+          await new Promise(resolve => setTimeout(resolve, 100));
+          attempts++;
+        }
+        if (typeof window.WhopElements !== 'function') {
+          throw new Error('Whop Checkout SDK did not load.');
         }
 
         container.innerHTML = '';
@@ -293,6 +452,10 @@ Thank you for training with Sensi Store!`;
         checkoutHandle.create('checkout').mount('#whop-checkout-container');
       } catch (err) {
         console.error('[Whop Checkout Error]', err);
+        if (startButton) {
+          startButton.disabled = false;
+          startButton.textContent = 'Continue to payment';
+        }
         container.innerHTML = `
           <div class="p-6 text-center space-y-3">
             <p class="text-xs font-mono text-red-400">Unable to load Whop Checkout: ${err.message || err}</p>
@@ -317,29 +480,10 @@ Thank you for training with Sensi Store!`;
                 <div class="flex items-center gap-2 text-emerald-400 font-mono text-xs font-bold uppercase">
                   <span>✓ Server-Verified via Whop Webhook</span>
                 </div>
-                <p class="text-xs text-slate-300">Your digital entitlement has been verified and unlocked!</p>
-                <div class="space-y-2 pt-2 border-t border-emerald-500/30">
-                  ${(order.entitlements || []).map(ent => `
-                    <div class="bg-[#08090d] p-3 rounded-lg border border-emerald-500/30 flex items-center justify-between gap-4">
-                      <div class="text-left">
-                        <span class="font-rajdhani font-bold text-sm text-white block">Free Fire OB46 Calibration</span>
-                        <span class="text-[10px] font-mono text-slate-400">Token: ${ent.download_token}</span>
-                      </div>
-                      <button onclick="downloadConfig('OB46_Sensitivity', '${ent.download_token}')" class="btn-esports-primary text-xs py-1.5 px-3">
-                        Download .TXT
-                      </button>
-                    </div>
-                  `).join('')}
-                </div>
+                <p class="text-xs text-slate-300">Payment is confirmed. Sign in with Google using your checkout email to view the purchase in My Orders.</p>
+                <button onclick="setView('account')" class="btn-esports-primary min-h-11 px-4 text-xs">Open My Orders</button>
               </div>
             `;
-            // Add to client orders list
-            const localOrders = JSON.parse(localStorage.getItem('sensi_customer_orders') || '[]');
-            if (!localOrders.some(o => o.id === order.id)) {
-              localOrders.unshift(order);
-              localStorage.setItem('sensi_customer_orders', JSON.stringify(localOrders));
-              state.orders = localOrders;
-            }
             return;
           }
         }
@@ -644,16 +788,17 @@ Thank you for training with Sensi Store!`;
                   </h2>
                   <div class="space-y-3">
                     <div>
-                      <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Email (Digital Delivery) *</label>
-                      <input id="checkout-email" type="email" required value="gamer@sensistore.com" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                      <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Email for Checkout *</label>
+                      <input id="checkout-email" type="email" required placeholder="gamer@example.com" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                      <p class="mt-1 text-[11px] text-slate-400">Use the same email for your Google account and Whop checkout. Your purchase appears in My Orders; product downloads are not emailed.</p>
                     </div>
                     <div>
                       <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Gamer Name</label>
-                      <input id="checkout-name" type="text" value="Raistar Player" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                      <input id="checkout-name" type="text" placeholder="e.g. Raistar" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
                     </div>
                     <div>
                       <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Phone Model</label>
-                      <input id="checkout-device" type="text" value="Galaxy S24 Ultra / iPhone 15 Pro" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
+                      <input id="checkout-device" type="text" placeholder="e.g. Galaxy S24 Ultra" class="w-full bg-[#08090d] border border-[#232738] rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-red-500 font-inter" />
                     </div>
                   </div>
                 </div>
@@ -681,6 +826,7 @@ Thank you for training with Sensi Store!`;
                     <span class="text-emerald-400 font-mono">Whop Plan Governed</span>
                   </div>
                 </div>
+                <button id="checkout-start-button" onclick="mountWhopCheckout()" class="btn-esports-primary min-h-11 w-full justify-center">Continue to payment</button>
               </div>
 
               <!-- Right: Whop Embedded Checkout Element -->
@@ -696,10 +842,7 @@ Thank you for training with Sensi Store!`;
 
                   <!-- Container where Whop Elements mounts the checkout -->
                   <div id="whop-checkout-container" class="min-h-[460px] bg-[#08090d] rounded-xl border border-[#232738] p-4 flex items-center justify-center">
-                    <div class="flex flex-col items-center justify-center p-8 text-center space-y-3">
-                      <div class="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-                      <p class="font-rajdhani text-sm text-slate-400 uppercase tracking-wider">Mounting Whop Embedded Checkout...</p>
-                    </div>
+                    <p class="font-rajdhani text-sm text-slate-400 uppercase tracking-wider text-center">Enter your checkout email and continue to payment.</p>
                   </div>
 
                 </div>
@@ -822,34 +965,50 @@ Thank you for training with Sensi Store!`;
         contentHtml = `
           <div class="space-y-6 max-w-4xl mx-auto">
             <div>
-              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">MY ORDERS & DIGITAL DOWNLOADS</h1>
-              <p class="text-xs text-slate-400">Access your purchased Free Fire sensitivity guides anytime.</p>
+              <h1 class="text-3xl font-black font-rajdhani text-white uppercase">MY ORDERS</h1>
+              <p class="text-sm text-slate-400">Paid purchases appear here after verified payment. Product downloads are not emailed.</p>
             </div>
-            ${state.orders.length === 0 ? `
-              <div class="bg-[#10121a] p-12 text-center rounded-xl border border-[#232738]"><p class="text-slate-400 font-rajdhani text-lg">No orders yet.</p></div>
+            <section aria-label="Google account" class="bg-[#10121a] border border-[#232738] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+              ${state.googleProfile ? `
+                <div><p class="text-sm font-bold text-white">${escapeHtml(state.googleProfile.name)}</p><p class="text-xs text-slate-400">${escapeHtml(state.googleProfile.email)}</p></div>
+                <div class="flex flex-wrap gap-3">
+                  <button onclick="refreshGoogleOrders()" class="min-h-11 px-4 rounded-lg border border-[#34394a] text-sm font-semibold text-slate-200 hover:border-red-500/60">${state.accountLoading ? 'Refreshing...' : 'Refresh orders'}</button>
+                  <button onclick="signOutGoogle()" class="min-h-11 px-4 rounded-lg border border-[#34394a] text-sm font-semibold text-slate-200 hover:border-red-500/60">Sign out</button>
+                </div>
+              ` : `
+                <div><p class="text-sm font-bold text-white">${state.accountLoading ? 'Checking your sign-in...' : 'Sign in to view your purchases'}</p><p class="text-xs text-slate-400">Use the same Google email entered at checkout.</p></div>
+                ${state.accountChecked && !state.accountLoading ? '<div id="google-signin-button"></div>' : ''}
+              `}
+            </section>
+            ${state.accountError ? `<p role="alert" class="p-3 rounded-lg bg-red-950/40 border border-red-500/40 text-sm text-red-200">${escapeHtml(state.accountError)}</p>` : ''}
+            ${state.accountLoading ? '<p role="status" class="text-sm text-slate-300">Loading your account...</p>' : ''}
+            ${!state.googleProfile ? `
+              <div class="bg-[#10121a] p-12 text-center rounded-xl border border-[#232738]"><p class="text-slate-400 font-rajdhani text-lg">Your order history is private. Sign in with Google to view it.</p></div>
+            ` : state.orders.length === 0 ? `
+              <div class="bg-[#10121a] p-12 text-center rounded-xl border border-[#232738]"><p class="text-slate-400 font-rajdhani text-lg">No orders match this Google email yet. Use the same email at checkout and here.</p></div>
             ` : `
               <div class="space-y-4">
                 ${state.orders.map(order => `
                   <div class="bg-[#10121a] border border-[#232738] rounded-xl p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between text-xs font-mono border-b border-[#232738] pb-3">
-                      <div><span class="text-slate-500 block text-[10px]">ORDER NUMBER</span><span class="font-bold text-white">${order.order_number}</span></div>
-                      <div><span class="text-slate-500 block text-[10px]">DEVICE</span><span class="text-red-400 font-bold">${order.selected_device}</span></div>
-                      <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded text-[10px] font-bold">PAID & DELIVERED</span>
+                      <div><span class="text-slate-500 block text-[10px]">ORDER NUMBER</span><span class="font-bold text-white">${escapeHtml(order.order_number)}</span></div>
+                      <div><span class="text-slate-500 block text-[10px]">DEVICE</span><span class="text-red-400 font-bold">${escapeHtml(order.selected_device || 'Universal')}</span></div>
+                      <span class="${order.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'} border px-2.5 py-1 rounded text-[10px] font-bold">${order.status === 'paid' ? 'PAID · ACCESS READY' : escapeHtml(order.status.toUpperCase())}</span>
                     </div>
-                    <div class="space-y-2">
+                    ${order.status === 'paid' ? `<div class="space-y-2">
                       <span class="text-xs font-mono uppercase text-slate-400 font-bold block">Available Downloads:</span>
                       ${(order.entitlements || []).map(ent => `
                         <div class="bg-[#08090d] p-3 rounded-lg border border-red-500/30 flex items-center justify-between gap-4">
                           <div>
-                            <span class="font-rajdhani font-bold text-base text-white block">${ent.product_title}</span>
-                            <span class="text-[10px] font-mono text-slate-500">Token: ${ent.download_token}</span>
+                            <span class="font-rajdhani font-bold text-base text-white block">${escapeHtml(ent.product_title || 'Sensitivity Package')}</span>
+                            <span class="text-[10px] font-mono text-slate-500">Available in your account</span>
                           </div>
-                          <button onclick="downloadConfig('${ent.product_title}', '${ent.download_token}')" class="btn-esports-primary text-xs py-1.5 px-3">
+                          <button type="button" class="download-entitlement btn-esports-primary min-h-11 text-xs py-1.5 px-3" data-title="${escapeHtml(ent.product_title || 'Sensitivity Package')}" data-token="${escapeHtml(ent.download_token)}">
                             Download .TXT
                           </button>
                         </div>
                       `).join('')}
-                    </div>
+                    </div>` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -980,11 +1139,19 @@ Thank you for training with Sensi Store!`;
       `;
 
       // Auto-mount Whop checkout or trigger verification
-      if (state.view === 'checkout') {
-        setTimeout(mountWhopCheckout, 50);
-      } else if (state.view === 'return' && state.returnParams.status === 'succeeded' && state.returnParams.order_id) {
+      if (state.view === 'return' && state.returnParams.status === 'succeeded' && state.returnParams.order_id) {
         setTimeout(() => pollOrderVerification(state.returnParams.order_id), 100);
       }
+      if (state.view === 'account' && !state.accountChecked) {
+        setTimeout(() => restoreGoogleSession(), 0);
+      } else if (state.view === 'account' && !state.googleProfile && !state.accountLoading) {
+        setTimeout(() => renderGoogleSignInButton(), 0);
+      }
+      document.querySelectorAll('.download-entitlement').forEach(button => {
+        button.addEventListener('click', () => {
+          downloadConfig(button.getAttribute('data-title') || 'Sensitivity Package', button.getAttribute('data-token') || '');
+        });
+      });
     }
 
     // Initial render
