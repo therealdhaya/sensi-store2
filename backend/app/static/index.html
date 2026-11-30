@@ -146,6 +146,7 @@
       searchTerm: '',
       orders: [],
       googleProfile: null,
+      googleIdToken: null,
       googleInitialized: false,
       accountChecked: false,
       accountError: '',
@@ -202,7 +203,8 @@
         }
 
         const ordersResponse = await fetch('/api/v1/account/orders', {
-          credentials: 'same-origin'
+          credentials: 'same-origin',
+          headers: { Authorization: `Bearer ${response.credential}` }
         });
         const account = await ordersResponse.json();
         if (!ordersResponse.ok) {
@@ -210,10 +212,12 @@
         }
 
         state.googleProfile = account.profile || authProfile;
+        state.googleIdToken = response.credential;
         state.orders = account.orders || [];
         state.accountChecked = true;
       } catch (error) {
         state.googleProfile = null;
+        state.googleIdToken = null;
         state.orders = [];
         state.accountError = error instanceof Error ? error.message : 'Google sign-in failed.';
         state.accountChecked = true;
@@ -256,6 +260,7 @@
         .then(response => {
           if (!response.ok) throw new Error('Could not sign out. Please try again.');
           state.googleProfile = null;
+          state.googleIdToken = null;
           state.orders = [];
           state.accountError = '';
           render();
@@ -296,7 +301,10 @@
       render();
       try {
         const response = await fetch('/api/v1/account/orders', {
-          credentials: 'same-origin'
+          credentials: 'same-origin',
+          headers: state.googleIdToken
+            ? { Authorization: `Bearer ${state.googleIdToken}` }
+            : {}
         });
         const account = await response.json();
         if (!response.ok) {

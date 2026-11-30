@@ -7,7 +7,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from backend.app import server
+from backend.app import auth, server
 
 
 class AccountOrderApiTests(unittest.TestCase):
@@ -52,25 +52,19 @@ class AccountOrderApiTests(unittest.TestCase):
         connection.close()
 
         self.database_patch = patch.object(server, "DB_PATH", self.database_path)
+        verified_profile = {
+            "google_sub": "google-user",
+            "email": "player@example.com",
+            "name": "Player",
+            "picture": None,
+        }
         self.auth_patch = patch.object(
-            server,
-            "google_user_from_session",
-            return_value={
-                "google_sub": "google-user",
-                "email": "player@example.com",
-                "name": "Player",
-                "picture": None,
-            },
+            auth, "verify_google_id_token", return_value=verified_profile
         )
         self.verify_patch = patch.object(
             server,
             "verify_google_id_token",
-            return_value={
-                "google_sub": "google-user",
-                "email": "player@example.com",
-                "name": "Player",
-                "picture": None,
-            },
+            return_value=verified_profile,
         )
         self.database_patch.start()
         self.auth_patch.start()
@@ -117,7 +111,7 @@ class AccountOrderApiTests(unittest.TestCase):
     def test_account_orders_match_verified_email_and_gate_entitlements(self):
         status, response = self.get_json(
             "/api/v1/account/orders",
-            headers={"Cookie": "sensi_google_session=verified-token"},
+            headers={"Authorization": "Bearer verified-token"},
         )
 
         self.assertEqual(status, 200)
@@ -127,6 +121,15 @@ class AccountOrderApiTests(unittest.TestCase):
         pending = next(order for order in response["orders"] if order["id"] == "pending-1")
         self.assertEqual(paid["entitlements"][0]["product_title"], "Sensi Bundle")
         self.assertEqual(pending["entitlements"], [])
+
+    def test_account_orders_can_restore_from_session_cookie(self):
+        status, response = self.get_json(
+            "/api/v1/account/orders",
+            headers={"Cookie": "sensi_google_session=verified-token"},
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["profile"]["email"], "player@example.com")
 
     def test_public_order_status_does_not_expose_customer_or_entitlement_data(self):
         status, response = self.get_json("/api/v1/orders/paid-1")

@@ -68,6 +68,18 @@ class GoogleAuthTests(unittest.TestCase):
 
         self.assertEqual(error.exception.status_code, 401)
 
+    def test_account_request_prefers_fresh_bearer_over_session_cookie(self):
+        profile = {"email": "player@example.com"}
+        with patch.object(auth, "verify_google_id_token", return_value=profile) as verify:
+            result = auth.google_user_from_session(
+                "Bearer fresh-token",
+                "stale-cookie-token",
+                "test-client",
+            )
+
+        self.assertEqual(result, profile)
+        verify.assert_called_once_with("fresh-token", "test-client")
+
     def test_checkout_email_is_normalized_and_validated(self):
         self.assertEqual(
             auth.normalize_customer_email("  Player@Example.com "),

@@ -95,9 +95,9 @@ def google_user_from_authorization_header(
 def google_user_from_session(
     authorization: str, session_token: str, client_id: str
 ) -> dict:
+    scheme, separator, id_token = authorization.partition(" ")
+    if separator and scheme.lower() == "bearer" and id_token.strip():
+        return verify_google_id_token(id_token.strip(), client_id)
     if session_token.strip():
         return verify_google_id_token(session_token.strip(), client_id)
-    scheme, separator, id_token = authorization.partition(" ")
-    if not separator or scheme.lower() != "bearer" or not id_token.strip():
-        raise GoogleAuthError(401, "Google sign-in is required")
-    return verify_google_id_token(id_token.strip(), client_id)
+    raise GoogleAuthError(401, "Google sign-in is required")

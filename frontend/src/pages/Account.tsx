@@ -59,6 +59,7 @@ async function readJson<T>(response: Response): Promise<T> {
 export const Account: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [idToken, setIdToken] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +129,7 @@ export const Account: React.FC = () => {
 
             const ordersResponse = await fetch('/api/v1/account/orders', {
               credentials: 'same-origin',
+              headers: { Authorization: `Bearer ${credential}` },
             });
             const account = await readJson<AccountOrdersResponse & { detail?: string; error?: string }>(ordersResponse);
             if (!ordersResponse.ok) {
@@ -137,11 +139,13 @@ export const Account: React.FC = () => {
 
             setProfile(account.profile);
             setOrders(account.orders);
+            setIdToken(credential);
           } catch (signInError) {
             if (active) {
               setError(signInError instanceof Error ? signInError.message : 'Google sign-in failed.');
               setProfile(null);
               setOrders([]);
+              setIdToken('');
             }
           } finally {
             if (active) setIsLoading(false);
@@ -211,6 +215,7 @@ export const Account: React.FC = () => {
     window.google?.accounts?.id?.disableAutoSelect();
     setProfile(null);
     setOrders([]);
+    setIdToken('');
     setIsLoading(false);
   };
 
@@ -220,6 +225,7 @@ export const Account: React.FC = () => {
     try {
       const response = await fetch('/api/v1/account/orders', {
         credentials: 'same-origin',
+        headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
       });
       const account = await readJson<AccountOrdersResponse & { detail?: string; error?: string }>(response);
       if (!response.ok) {
